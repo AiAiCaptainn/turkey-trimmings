@@ -5,7 +5,7 @@
 
 import bpy
 
-from ..core.asset_summary import SUMMARY_KEY, is_relative_path, split_list
+from ..core.asset_summary import SUMMARY_KEY, is_relative_path, library_containing, split_list
 from ..core.regions import pixel_rect, rect_problems
 from ..props import DATA_VERSION
 from ..props.access import (
@@ -16,6 +16,8 @@ from ..props.access import (
     region_tile_axis,
     zone_by_uid,
 )
+from ..tools.apply import APPLY_TOOL_IDNAME
+from ..tools.edit import EDIT_TOOL_IDNAME
 
 
 class TURKEY_UL_zones(bpy.types.UIList):
@@ -125,12 +127,34 @@ def _draw_regions(layout, sheet) -> None:
     col = row.column(align=True)
     col.operator("turkey.add_region", icon="ADD", text="")
     col.operator("turkey.remove_region", icon="REMOVE", text="")
+    col.separator()
+    col.operator("turkey.duplicate_region", icon="DUPLICATE", text="")
 
     if sheet.active_region_index < len(sheet.regions):
         _draw_region_details(body.column(), sheet, sheet.regions[sheet.active_region_index])
 
 
-def _draw_asset(layout, material) -> None:
+def _draw_library_status(layout, context) -> None:
+    """Where the asset will show up, or what is still missing for it to show up."""
+    libraries = [(lib.name, lib.path) for lib in context.preferences.filepaths.asset_libraries]
+    library = library_containing(bpy.data.filepath, libraries)
+    col = layout.column(align=True)
+    if library is not None:
+        col.label(text=f"In asset library: {library}", icon="CHECKMARK")
+        col.label(text="Find it in an Asset Browser editor,")
+        col.label(text="with that library picked at the top left")
+        return
+    if not bpy.data.filepath:
+        col.label(text="Save this file first", icon="INFO")
+    else:
+        col.label(text="This file is not in an asset library", icon="INFO")
+    col.label(text="Save it in an asset library folder, or add")
+    col.label(text="its folder as a library in the Preferences")
+    op = col.operator("screen.userpref_show", text="Asset library settings", icon="PREFERENCES")
+    op.section = "FILE_PATHS"
+
+
+def _draw_asset(layout, context, material) -> None:
     header, body = layout.panel("TURKEY_asset", default_closed=True)
     asset_data = material.asset_data
     header.label(text="Asset" if asset_data is None else "Asset (marked)")
@@ -139,8 +163,9 @@ def _draw_asset(layout, material) -> None:
 
     if asset_data is None:
         body.operator("turkey.mark_trim_asset", icon="ASSET_MANAGER")
-        body.label(text="Save the file inside an asset library folder", icon="INFO")
+        _draw_library_status(body, context)
         return
+    _draw_library_status(body, context)
 
     summary = asset_data.get(SUMMARY_KEY)
     tags = split_list(str(summary.get("tags", ""))) if summary is not None else []
@@ -164,7 +189,9 @@ def _draw_asset(layout, material) -> None:
         col = body.column(align=True)
         col.alert = True
         col.label(text="Texture path is absolute", icon="ERROR")
-        col.label(text="File > External Data > Make Paths Relative")
+        col.label(text="Keep textures next to the library, then use")
+        col.label(text="File > External Data > Make Paths Relative,")
+        col.label(text="or File > External Data > Pack Resources")
 
 
 def draw_trim_sheet(layout, context) -> None:
@@ -195,7 +222,7 @@ def draw_trim_sheet(layout, context) -> None:
     _draw_regions(col, sheet)
     col.separator()
     col.operator("turkey.hotspot", icon="AUTO")
-    _draw_asset(col, material)
+    _draw_asset(col, context, material)
     col.separator()
     col.operator("turkey.clear_sheet", icon="TRASH")
 
@@ -221,7 +248,35 @@ class TURKEY_PT_uv_trim_sheet(bpy.types.Panel):
     bl_category = "Trim"
 
     def draw(self, context):
+        material = active_material(context)
+        if material is not None and material.turkey_trim.is_trim_sheet:
+            _draw_tool_buttons(self.layout, context)
         draw_trim_sheet(self.layout, context)
+
+
+# (tool idname, button text, icon, image editor modes the tool exists in)
+_TOOL_BUTTONS = (
+    (APPLY_TOOL_IDNAME, "Apply Trim", "UV", {"UV"}),
+    (EDIT_TOOL_IDNAME, "Edit Regions", "SELECT_SET", {"UV", "VIEW"}),
+)
+
+
+def _draw_tool_buttons(layout, context) -> None:
+    """The toolbar's trim tools, repeated here so they are easy to find."""
+    space = context.space_data
+    tools = [t for t in _TOOL_BUTTONS if space.mode in t[3]]
+    if not tools:
+        return
+    active = context.workspace.tools.from_space_image_mode(space.mode, create=False)
+    active_id = active.idname if active is not None else ""
+    row = layout.row(align=True)
+    row.scale_y = 1.3
+    for idname, text, icon, _modes in tools:
+        op = row.operator("wm.tool_set_by_id", text=text, icon=icon, depress=idname == active_id)
+        op.name = idname
+        op.space_type = "IMAGE_EDITOR"
+    if active_id not in {t[0] for t in tools}:
+        layout.label(text="Pick a tool to click or edit regions on the sheet", icon="INFO")
 
 
 class TURKEY_PT_image_overlay(bpy.types.Panel):
@@ -262,16 +317,49 @@ class TURKEY_PT_view3d_trim(bpy.types.Panel):
         layout.label(text=material.name, icon="MATERIAL")
         if not sheet.is_trim_sheet:
             layout.operator("turkey.create_sheet", icon="ADD")
-            return
+        else:
+            col = layout.column(align=True)
+            col.scale_y = BIG_BUTTON_SCALE
+            col.operator("turkey.pick_region", icon="EYEDROPPER")
+            if sheet.active_region_index < len(sheet.regions):
+                name = sheet.regions[sheet.active_region_index].name
+                col.operator("turkey.apply_region", text=f'Apply "{name}"', icon="UV")
+        _draw_hotspot_buttons(layout, context.edit_object)
 
-        col = layout.column(align=True)
-        col.scale_y = 1.4
-        col.operator("turkey.pick_region", icon="EYEDROPPER")
-        col = layout.column(align=True)
-        if sheet.active_region_index < len(sheet.regions):
-            name = sheet.regions[sheet.active_region_index].name
-            col.operator("turkey.apply_region", text=f'Apply "{name}"', icon="UV")
-        col.operator("turkey.hotspot", icon="AUTO")
+
+BIG_BUTTON_SCALE = 1.5
+
+
+def _trim_slots(obj) -> list[tuple[int, bpy.types.Material]]:
+    """(slot index, material) for each trim sheet material on the object, once each."""
+    found, seen = [], set()
+    for index, slot in enumerate(obj.material_slots):
+        material = slot.material
+        if material is None or material.name in seen or not material.turkey_trim.is_trim_sheet:
+            continue
+        seen.add(material.name)
+        found.append((index, material))
+    return found
+
+
+def _draw_hotspot_buttons(layout, obj) -> None:
+    """A hotspot group per trim material: all its shown zones, or one zone."""
+    if obj is None:
+        return
+    for slot, material in _trim_slots(obj):
+        sheet = material.turkey_trim
+        box = layout.box()
+        box.label(text=f"Hotspot: {material.name}", icon="AUTO")
+        col = box.column(align=True)
+        col.scale_y = BIG_BUTTON_SCALE
+        op = col.operator("turkey.hotspot", text="All shown zones")
+        op.material_slot = slot
+        for zone in sheet.zones:
+            op = col.operator("turkey.hotspot", text=zone.name)
+            op.material_slot, op.zone = slot, zone.uid
+        if any(zone_by_uid(sheet, r.zone_uid) is None for r in sheet.regions):
+            op = col.operator("turkey.hotspot", text="No zone")
+            op.material_slot, op.zone = slot, 0
 
 
 def draw_uv_menu(self, context) -> None:

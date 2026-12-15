@@ -6,6 +6,7 @@
 import bpy
 from bpy.props import EnumProperty
 
+from ..core.edit import copy_name, place_beside
 from ..props import (
     DATA_VERSION,
     REGION_STORED_FIELDS,
@@ -18,6 +19,7 @@ from ..props.access import (
     allocate_uid,
     find_sheet_image,
     is_editable,
+    region_rect,
     store_fields,
     zone_by_uid,
 )
@@ -169,6 +171,37 @@ def add_region(sheet):
     return region
 
 
+class TURKEY_OT_duplicate_region(bpy.types.Operator):
+    bl_idname = "turkey.duplicate_region"
+    bl_label = "Duplicate region"
+    bl_description = (
+        "Copy the active region (size, zone, tiling and options) and place the copy "
+        "right beside it"
+    )
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        sheet = _editable_sheet(context)
+        return sheet is not None and sheet.active_region_index < len(sheet.regions)
+
+    def execute(self, context):
+        sheet = active_sheet(context)
+        source_index = sheet.active_region_index
+        others = [region_rect(r) for r in sheet.regions]
+        taken = {r.name for r in sheet.regions}
+        copy = add_region(sheet)
+        source = sheet.regions[source_index]
+        for name in REGION_STORED_FIELDS:
+            if name != "uid":
+                setattr(copy, name, getattr(source, name))
+        copy.name = copy_name(source.name, taken)
+        rect = place_beside(region_rect(source), others)
+        copy.uv_min, copy.uv_max = (rect.u_min, rect.v_min), (rect.u_max, rect.v_max)
+        tag_image_editors(context)
+        return {"FINISHED"}
+
+
 class TURKEY_OT_remove_region(bpy.types.Operator):
     bl_idname = "turkey.remove_region"
     bl_label = "Remove region"
@@ -235,6 +268,7 @@ classes = (
     TURKEY_OT_add_zone,
     TURKEY_OT_remove_zone,
     TURKEY_OT_add_region,
+    TURKEY_OT_duplicate_region,
     TURKEY_OT_remove_region,
     TURKEY_OT_set_region_zone,
 )

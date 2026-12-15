@@ -7,10 +7,11 @@ Clicking through the overlay and the picker needs a window, so that part is chec
 the GUI with simulated events.
 """
 
+import bmesh
 import bpy
 
 from .test_hotspot import HotspotTestCase
-from .test_sheet import SheetTestCase
+from .test_sheet import SheetTestCase, _material_with_texture
 
 
 class ZoneFilterTestCase(SheetTestCase):
@@ -66,27 +67,63 @@ class TestShownRegions(ZoneFilterTestCase):
         self.assertEqual([s.shown for s in shapes], [True, False, True])
 
 
-class TestHotspotSkipsHiddenZones(HotspotTestCase):
-    """invoke() doesn't run in headless tests, so its default is tested directly."""
-
+class TestHotspotZones(HotspotTestCase):
     def setUp(self) -> None:
         super().setUp()
         # Small is the best match for a 0.2 m quad; it goes in Iron.
-        self.iron = str(self.sheet.zones[0].uid)
-        self.sheet.regions["Small"].zone_uid = self.sheet.zones[0].uid
-        self.default = self.ext.ops.hotspot.default_skipped_zones
+        self.iron = self.sheet.zones[0].uid
+        self.sheet.regions["Small"].zone_uid = self.iron
         self.build([(0, 0, 0.2, 0.2)])
 
-    def test_nothing_skipped_while_all_shown(self) -> None:
-        self.assertEqual(self.default(self.sheet, {"0", self.iron}), set())
+    def test_default_is_shown_zones_and_no_zone(self) -> None:
+        default = self.ext.ops.hotspot.default_zones
+        self.assertEqual(default(self.sheet), {0, self.iron})
+        self.sheet.zones[0].show = False
+        self.assertEqual(default(self.sheet), {0})
+
+    def test_shown_zone_is_used(self) -> None:
+        bpy.ops.turkey.hotspot(variation=0.0)
+        self.assertEqual(self.region_of(0), "Small")
 
     def test_hidden_zone_skipped_by_default(self) -> None:
         self.sheet.zones[0].show = False
-        skipped = self.default(self.sheet, {"0", self.iron})
-        self.assertEqual(skipped, {self.iron})
-        bpy.ops.turkey.hotspot(variation=0.0, exclude_zones=skipped)
+        bpy.ops.turkey.hotspot(variation=0.0)
         self.assertNotEqual(self.region_of(0), "Small")
 
-    def test_only_listed_zones(self) -> None:
+    def test_explicit_use_zones_wins(self) -> None:
         self.sheet.zones[0].show = False
-        self.assertEqual(self.default(self.sheet, {"0"}), set())
+        bpy.ops.turkey.hotspot(variation=0.0, use_zones={str(self.iron)})
+        self.assertEqual(self.region_of(0), "Small")
+
+    def test_zone_button_uses_only_that_zone(self) -> None:
+        # Only Iron: Small. Only regions without a zone: anything but Small.
+        bpy.ops.turkey.hotspot(variation=0.0, zone=self.iron)
+        self.assertEqual(self.region_of(0), "Small")
+        bpy.ops.turkey.hotspot(variation=0.0, zone=0)
+        self.assertNotEqual(self.region_of(0), "Small")
+
+
+class TestHotspotOtherMaterial(HotspotTestCase):
+    def test_material_slot_switches_sheet_and_material(self) -> None:
+        other = _material_with_texture("Other trim", (512, 512))
+        self.obj.data.materials.append(other)
+        self.build([(0, 0, 0.2, 0.2)])
+        self.obj.active_material_index = 0
+        # Give the second slot its own sheet with one region covering the whole sheet.
+        self.obj.active_material_index = 1
+        bpy.ops.turkey.create_sheet()
+        bpy.ops.turkey.add_region()
+        region = other.turkey_trim.regions[0]
+        region.uv_min, region.uv_max = (0.0, 0.0), (1.0, 1.0)
+        self.obj.active_material_index = 0
+
+        self.assertEqual(bpy.ops.turkey.hotspot(material_slot=1, zone=0), {"FINISHED"})
+        self.assertEqual(self.obj.active_material_index, 1)
+        bm = bmesh.from_edit_mesh(self.obj.data)
+        self.assertEqual([f.material_index for f in bm.faces], [1])
+        self.assertAlmostEqual(self.bounds(0)[2], 1.0, places=5)
+
+    def test_bad_slot_is_cancelled(self) -> None:
+        self.build([(0, 0, 0.2, 0.2)])
+        with self.assertRaisesRegex(RuntimeError, "No such material slot"):
+            bpy.ops.turkey.hotspot(material_slot=5)

@@ -11,7 +11,7 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, FloatProperty
 
-from ..core.fit import fit_island, inset_rect, island_area
+from ..core.fit import NO_VARIATION, Variation, fit_island, inset_rect, island_area
 from ..core.regions import effective_tile_axis
 from ..props.access import image_size, region_rect, region_tile_axis
 
@@ -197,6 +197,7 @@ def fit_faces(
     region,
     slot,
     matrix,
+    variation: Variation = NO_VARIATION,
 ) -> None:
     """Fit one island into a region, and assign the material slot if given. ``matrix``
     is the object's world matrix, so object scale counts towards real proportions."""
@@ -216,6 +217,7 @@ def fit_faces(
         region.allow_flip,
         edge_lengths=edge_lengths(faces, matrix),
         sheet_size=tuple(sheet.physical_size),
+        variation=variation,
     )
     for face, uvs in zip(faces, fitted, strict=True):
         for loop, uv in zip(face.loops, uvs, strict=True):

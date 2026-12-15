@@ -13,12 +13,14 @@ Steps (see docs/data-model.md, "Fitting into regions that don't tile"):
    region's long axis (or with the tiling axis). "Long" means in real size: measured
    from the mesh's edge lengths when given, so UVs stretched by an earlier fit don't
    mislead it, and on the sheet's physical proportions.
-4. Map its bounds onto the region: stretched to fill on both axes for a non-tiling
+4. Hotspotting only: turn 180°, mirror or shift along a strip, where the region allows.
+5. Map its bounds onto the region: stretched to fill on both axes for a non-tiling
    region; for a tiling strip, fitted across the strip and scaled to the same real
    scale along it, so UVs may run past the region's end and wrap.
 """
 
 import math
+from dataclasses import dataclass
 
 from .regions import Rect, TileAxis
 
@@ -142,6 +144,19 @@ def _fold_angle(angle: float) -> float:
 EdgeLengths = list[list[float]]
 
 
+@dataclass(frozen=True)
+class Variation:
+    """Random changes hotspotting makes so repeated pieces don't all look the same.
+    Each one only applies where the region allows it."""
+
+    turn: bool = False  # turn 180° (needs allow_rotate)
+    flip: bool = False  # mirror (needs allow_flip)
+    offset: float = 0.0  # 0-1 start point along a tiling strip
+
+
+NO_VARIATION = Variation()
+
+
 def axis_scales(island: Island, edge_lengths: EdgeLengths) -> tuple[float, float] | None:
     """Real length per UV unit along U and along V: (scale_u, scale_v).
 
@@ -234,6 +249,7 @@ def fit_island(
     *,
     edge_lengths: EdgeLengths | None = None,
     sheet_size: tuple[float, float] = (1.0, 1.0),
+    variation: Variation = NO_VARIATION,
 ) -> Island:
     """Fit an island into ``target`` (already inset by any padding).
 
@@ -256,6 +272,10 @@ def fit_island(
         if abs(real_w - real_h) > EPSILON:
             points = [(-v, u) for u, v in points]
             scale_u, scale_v = scale_v, scale_u
+    if variation.turn and allow_rotate:
+        points = [(-u, -v) for u, v in points]
+    if variation.flip and allow_flip:
+        points = [(-u, v) for u, v in points]
     bounds = _bounds(points)
 
     w, h = bounds.width, bounds.height
@@ -278,6 +298,11 @@ def fit_island(
     # A zero-size axis can't be stretched: centre it in the region instead.
     u_start = target.u_min if w > EPSILON else (target.u_min + target.u_max) / 2
     v_start = target.v_min if h > EPSILON else (target.v_min + target.v_max) / 2
+    # Strips span the whole sheet, so shifting along them just wraps the texture.
+    if tile_axis == TileAxis.V:
+        v_start += variation.offset
+    elif tile_axis == TileAxis.U:
+        u_start += variation.offset
 
     mapped = [
         (

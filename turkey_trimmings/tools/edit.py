@@ -19,7 +19,7 @@ class _EditRegionsTool:
     bl_description = (
         "Drag trim regions to move them, or their edges and corners to resize them.\n"
         "Drag on empty space, or Shift-drag anywhere, to draw a new region. "
-        "X or Delete removes the active region"
+        "Shift+D duplicates the active region, X or Delete removes it"
     )
     bl_icon = "ops.gpencil.primitive_box"
     bl_keymap = (
@@ -29,6 +29,7 @@ class _EditRegionsTool:
             {"type": "LEFTMOUSE", "value": "PRESS", "shift": True},
             {"properties": [("new_region", True)]},
         ),
+        ("turkey.duplicate_region", {"type": "D", "value": "PRESS", "shift": True}, None),
         ("turkey.remove_region", {"type": "X", "value": "PRESS"}, None),
         ("turkey.remove_region", {"type": "DEL", "value": "PRESS"}, None),
     )

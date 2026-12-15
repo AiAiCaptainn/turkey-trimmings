@@ -5,12 +5,14 @@
 
 import bpy
 
+APPLY_TOOL_IDNAME = "turkey.apply_trim"
+
 
 class TURKEY_TL_apply_trim(bpy.types.WorkSpaceTool):
     bl_space_type = "IMAGE_EDITOR"
     bl_context_mode = "UV"
 
-    bl_idname = "turkey.apply_trim"
+    bl_idname = APPLY_TOOL_IDNAME
     bl_label = "Apply Trim"
     bl_description = (
         "Click a trim region to fit the selected faces into it.\n"

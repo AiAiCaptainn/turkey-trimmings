@@ -28,6 +28,7 @@ from ..props.access import (
     image_size,
     region_rect,
     region_tile_axis,
+    uses_image,
     zone_by_uid,
 )
 from ..tools.edit import EDIT_TOOL_IDNAME
@@ -55,8 +56,10 @@ def visible_sheet(space, window_manager, sheet):
         return None
     if not window_manager.turkey_overlay.show_regions:
         return None
-    # Only over the sheet's own image, or over an empty UV editor.
-    if space.image is not None and space.image != sheet.image:
+    # Over the sheet's own image, any other image its material uses (normal map, ...),
+    # or an empty UV editor.
+    image = space.image
+    if image is not None and image != sheet.image and not uses_image(sheet.id_data, image):
         return None
     return sheet
 

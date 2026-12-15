@@ -228,3 +228,46 @@ def handle_points(rect: Rect) -> list[tuple[float, float]]:
         (u_mid, rect.v_max),
         (rect.u_min, v_mid),
     ]
+
+
+def _overlaps(a: Rect, b: Rect, eps: float = 1e-6) -> bool:
+    return (
+        a.u_min < b.u_max - eps
+        and b.u_min < a.u_max - eps
+        and a.v_min < b.v_max - eps
+        and b.v_min < a.v_max - eps
+    )
+
+
+def place_beside(rect: Rect, others: list[Rect], eps: float = 1e-6) -> Rect:
+    """Where a copy of ``rect`` goes: right next to it, trying right, left, above and
+    below. The first spot that is on the sheet and overlaps no other region wins, else
+    the first that is on the sheet, else the same place."""
+    w, h = rect.width, rect.height
+    spots = [
+        Rect(rect.u_max, rect.v_min, rect.u_max + w, rect.v_max),
+        Rect(rect.u_min - w, rect.v_min, rect.u_min, rect.v_max),
+        Rect(rect.u_min, rect.v_max, rect.u_max, rect.v_max + h),
+        Rect(rect.u_min, rect.v_min - h, rect.u_max, rect.v_min),
+    ]
+    on_sheet = [
+        s
+        for s in spots
+        if s.u_min >= -eps and s.v_min >= -eps and s.u_max <= 1 + eps and s.v_max <= 1 + eps
+    ]
+    for spot in on_sheet:
+        if not any(_overlaps(spot, other) for other in others):
+            return spot
+    return on_sheet[0] if on_sheet else rect
+
+
+def copy_name(name: str, taken: set[str]) -> str:
+    """Blender-style name for a copy: "Panel" -> "Panel.001", "Panel.001" -> "Panel.002"."""
+    base = name
+    stem, dot, suffix = name.rpartition(".")
+    if dot and len(suffix) == 3 and suffix.isdigit():
+        base = stem
+    number = 1
+    while f"{base}.{number:03d}" in taken:
+        number += 1
+    return f"{base}.{number:03d}"

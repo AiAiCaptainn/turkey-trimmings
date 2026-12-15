@@ -33,8 +33,10 @@ All notable changes to this project are documented here. The format follows
   menus of the 3D Viewport and UV editor): each selected island goes to the region whose
   real-world size and shape match it best, taking object scale into account. Tiling
   strips are matched on their width only. Regions with Hotspot off are never chosen, and
-  whole zones can be skipped. Regions within the **Variation** margin of the best match
-  are picked at random (change **Seed** for a different pick).
+  **Use zones** limits it to the zones you pick. Regions within the **Variation** margin
+  of the best match are picked at random (change **Seed** for a different pick). Islands
+  are also given a random offset along tiling strips, and a random 180° turn or mirror
+  where the region allows it (each can be turned off under Randomize).
 - **Split at sharp edges** option for click-to-apply, the Apply Trim tool and
   hotspotting: faces meeting at more than the split angle (default 60°) are fitted as
   separate islands, even when their UVs are connected.
@@ -49,17 +51,26 @@ All notable changes to this project are documented here. The format follows
   is shown over the view. The region under the pointer is highlighted and named in the
   header. Click it to fit the selected faces into it, scroll to zoom, and press Esc,
   right click or click outside the sheet to cancel. The shortcut can be changed in
-  Preferences → Keymap. The Trim tab also has buttons to apply the active region and to
-  hotspot.
+  Preferences → Keymap. The Trim tab also has large buttons to pick and to apply the
+  active region, and a hotspot button for each trim material on the object and each of
+  its zones.
 - Zone filters: an eye toggle on each zone in the zone list. A hidden zone's regions are
   not drawn or clickable in the UV editor overlay, the Apply Trim and Edit Trim Regions
   tools, or the 3D viewport picker, and are greyed out in the region list. Hotspotting
-  skips hidden zones by default (change it under Skip zones). The setting is saved
+  skips hidden zones by default (change it under Use zones). The setting is saved
   with the material. Regions without a zone are always shown.
+- **Duplicate region** (button in the region list, or Shift+D with the Edit Trim Regions
+  tool): copies the active region and places the copy right beside it, on the sheet and
+  clear of other regions where there is room.
+- The UV editor's Trim tab has buttons to switch to the Apply Trim and Edit Trim Regions
+  tools.
+- The Trim Sheet panel says which asset library the file is in, or how to set one up.
 
 ### Changed
 - The Apply Trim tool now ignores clicks that miss every region. Before, they reached
   the UV editor's own select, which deselected all faces.
+- The overlay is now also drawn over any other image the material uses (for example the
+  normal map), not only the sheet image.
 
 ### Fixed
 - Island shape is now measured from the mesh's real edge lengths instead of its current

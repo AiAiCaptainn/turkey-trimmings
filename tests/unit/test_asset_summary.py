@@ -9,6 +9,7 @@ from core.asset_summary import (
     clean_name,
     default_description,
     is_relative_path,
+    library_containing,
     managed_tags,
     split_list,
     tag_changes,
@@ -84,3 +85,23 @@ class TestRelativePath(unittest.TestCase):
     def test_packed_or_generated(self) -> None:
         self.assertTrue(is_relative_path("C:/textures/iron.png", True))
         self.assertTrue(is_relative_path("", False))
+
+
+class TestLibraryContaining(unittest.TestCase):
+    LIBS = [("Trims", "D:\\Assets\\Trims"), ("Other", "D:\\Assets\\Other\\")]
+
+    def test_file_in_library(self) -> None:
+        self.assertEqual(library_containing("D:\\Assets\\Trims\\metal.blend", self.LIBS), "Trims")
+
+    def test_subfolder_case_and_separators(self) -> None:
+        self.assertEqual(library_containing("d:/assets/other/sub/x.blend", self.LIBS), "Other")
+
+    def test_not_in_any(self) -> None:
+        self.assertIsNone(library_containing("D:\\Assets\\Trimsheets\\x.blend", self.LIBS))
+        self.assertIsNone(library_containing("", self.LIBS))
+        self.assertIsNone(library_containing("D:\\x.blend", [("Empty", "")]))
+
+    def test_posix_paths(self) -> None:
+        libs = [("Home", "/home/me/assets")]
+        self.assertEqual(library_containing("/home/me/assets/a.blend", libs), "Home")
+        self.assertIsNone(library_containing("/home/me/assets2/a.blend", libs))

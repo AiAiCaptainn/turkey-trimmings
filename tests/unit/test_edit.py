@@ -9,6 +9,7 @@ from core.edit import (
     RIGHT,
     TOP,
     Snapping,
+    copy_name,
     drag_snapping,
     edge_targets,
     handle_points,
@@ -16,6 +17,7 @@ from core.edit import (
     move_rect,
     new_rect,
     normalized,
+    place_beside,
     resize_rect,
     snap_value,
 )
@@ -192,6 +194,42 @@ class TestHandles(unittest.TestCase):
         self.assertIn((1.0, 0.5), points)
         self.assertIn((0.5, 0.0), points)
         self.assertIn((0.0, 0.25), points)
+
+
+
+class TestDuplicate(unittest.TestCase):
+    PANEL = Rect(0.25, 0.25, 0.5, 0.5)
+
+    def test_goes_right_when_free(self) -> None:
+        assert_rect(self, place_beside(self.PANEL, [self.PANEL]), (0.5, 0.25, 0.75, 0.5))
+
+    def test_skips_occupied_spots(self) -> None:
+        right = Rect(0.5, 0.25, 0.75, 0.5)
+        spot = place_beside(self.PANEL, [self.PANEL, right])
+        assert_rect(self, spot, (0.0, 0.25, 0.25, 0.5))
+
+    def test_stays_on_sheet(self) -> None:
+        edge = Rect(0.75, 0.0, 1.0, 0.25)
+        assert_rect(self, place_beside(edge, [edge]), (0.5, 0.0, 0.75, 0.25))
+
+    def test_full_width_strip_goes_above(self) -> None:
+        strip = Rect(0.0, 0.25, 1.0, 0.375)
+        assert_rect(self, place_beside(strip, [strip]), (0.0, 0.375, 1.0, 0.5))
+
+    def test_all_occupied_takes_first_on_sheet(self) -> None:
+        everything = Rect(0.0, 0.0, 1.0, 1.0)
+        spot = place_beside(self.PANEL, [self.PANEL, everything])
+        assert_rect(self, spot, (0.5, 0.25, 0.75, 0.5))
+
+    def test_whole_sheet_stays_put(self) -> None:
+        whole = Rect(0.0, 0.0, 1.0, 1.0)
+        assert_rect(self, place_beside(whole, [whole]), (0.0, 0.0, 1.0, 1.0))
+
+    def test_copy_names(self) -> None:
+        self.assertEqual(copy_name("Panel", {"Panel"}), "Panel.001")
+        self.assertEqual(copy_name("Panel", {"Panel", "Panel.001"}), "Panel.002")
+        self.assertEqual(copy_name("Panel.001", {"Panel", "Panel.001"}), "Panel.002")
+        self.assertEqual(copy_name("v1.5", {"v1.5"}), "v1.5.001")
 
 
 if __name__ == "__main__":

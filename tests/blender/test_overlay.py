@@ -52,6 +52,20 @@ class TestVisibleSheet(SheetTestCase):
     def test_shown_over_empty_editor(self) -> None:
         self.assertIsNotNone(self.visible(_space(image=None), _wm(), self.sheet))
 
+    def test_shown_over_other_image_of_the_material(self) -> None:
+        normal = bpy.data.images.new("Trim_normal", 8, 8)
+        tree = self.material.node_tree
+        tex = tree.nodes.new("ShaderNodeTexImage")
+        tex.image = normal
+        self.assertIsNotNone(self.visible(_space(image=normal), _wm(), self.sheet))
+
+    def test_shown_over_image_inside_node_group(self) -> None:
+        rough = bpy.data.images.new("Trim_rough", 8, 8)
+        group = bpy.data.node_groups.new("Maps", "ShaderNodeTree")
+        group.nodes.new("ShaderNodeTexImage").image = rough
+        self.material.node_tree.nodes.new("ShaderNodeGroup").node_tree = group
+        self.assertIsNotNone(self.visible(_space(image=rough), _wm(), self.sheet))
+
     def test_hidden_over_other_image(self) -> None:
         other = bpy.data.images.new("Other", 8, 8)
         self.assertIsNone(self.visible(_space(image=other), _wm(), self.sheet))

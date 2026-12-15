@@ -94,6 +94,24 @@ def region_tile_axis(region: TurkeyTrimRegion) -> TileAxis:
     return TileAxis[region.tile_axis]
 
 
+def uses_image(material: bpy.types.Material, image: bpy.types.Image) -> bool:
+    """True when an Image Texture node in the material, or in a node group it uses,
+    shows this image: the sheet's normal or roughness map, for example."""
+    tree = material.node_tree
+    seen: set[str] = set()
+    stack = [tree] if tree is not None else []
+    while stack:
+        tree = stack.pop()
+        for node in tree.nodes:
+            if node.bl_idname == "ShaderNodeTexImage" and node.image == image:
+                return True
+            group = getattr(node, "node_tree", None)
+            if group is not None and group.name not in seen:
+                seen.add(group.name)
+                stack.append(group)
+    return False
+
+
 def find_sheet_image(material: bpy.types.Material) -> bpy.types.Image | None:
     """Guess the sheet texture: the Image Texture linked to a Base Color input, else the
     first Image Texture node that has an image."""

@@ -7,6 +7,9 @@ The summary lives in ``material.asset_data["turkey_trim"]`` and holds plain valu
 (asset metadata refuses ID pointers). See docs/data-model.md, "Asset metadata summary".
 """
 
+import ntpath
+import posixpath
+
 SUMMARY_KEY = "turkey_trim"
 TRIM_TAG = "trim sheet"
 LIST_SEPARATOR = ";"
@@ -74,3 +77,26 @@ def default_description(region_count: int, zone_names: list[str]) -> str:
 def is_relative_path(filepath: str, packed: bool) -> bool:
     """Whether a texture travels with its .blend: packed, or a '//' relative path."""
     return packed or not filepath or filepath.startswith("//")
+
+
+def _normalized(path: str) -> str:
+    # Library paths and file paths may mix separators and case on Windows; compare in a
+    # form that ignores both. On other systems this only tidies the separators.
+    if "\\" in path or (len(path) > 1 and path[1] == ":"):
+        return ntpath.normcase(ntpath.normpath(path))
+    return posixpath.normpath(path)
+
+
+def library_containing(file_path: str, libraries: list[tuple[str, str]]) -> str | None:
+    """Name of the asset library (name, folder) whose folder holds ``file_path``, or None.
+    An unsaved file (empty path) is in no library."""
+    if not file_path:
+        return None
+    path = _normalized(file_path)
+    for name, folder in libraries:
+        if not folder:
+            continue
+        root = _normalized(folder).rstrip("\\/")
+        if path.startswith(root + ("\\" if "\\" in path else "/")):
+            return name
+    return None

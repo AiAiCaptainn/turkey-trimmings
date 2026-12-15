@@ -101,3 +101,31 @@ class TestEditHelpers(SheetTestCase):
         rect = self.core.Rect(0.25, 0.5, 0.75, 1.0)
         px = self.ops_edit.rect_to_pixels(rect, (10.0, 20.0, 400.0, 200.0))
         self.assertEqual((px.u_min, px.v_min, px.u_max, px.v_max), (110.0, 120.0, 310.0, 220.0))
+
+
+class TestDuplicateRegion(SheetTestCase):
+    def test_copy_beside_with_same_settings(self) -> None:
+        sheet = self.create_sheet()
+        bpy.ops.turkey.add_zone()
+        bpy.ops.turkey.add_region()
+        source = sheet.regions[0]
+        source.name = "Panel"
+        source.uv_min, source.uv_max = (0.25, 0.0), (0.5, 0.25)
+        source.allow_rotate, source.allow_flip, source.hotspot = False, True, False
+        self.assertEqual(bpy.ops.turkey.duplicate_region(), {"FINISHED"})
+
+        self.assertEqual(len(sheet.regions), 2)
+        self.assertEqual(sheet.active_region_index, 1)
+        copy = sheet.regions[1]
+        self.assertEqual(copy.name, "Panel.001")
+        self.assertNotEqual(copy.uid, source.uid)
+        self.assertEqual(copy.zone_uid, source.zone_uid)
+        self.assertEqual((copy.allow_rotate, copy.allow_flip, copy.hotspot), (False, True, False))
+        self.assertEqual(tuple(copy.uv_min), (0.5, 0.0))
+        self.assertEqual(tuple(copy.uv_max), (0.75, 0.25))
+        for name in self.ext.props.REGION_STORED_FIELDS:
+            self.assertTrue(copy.is_property_set(name), name)
+
+    def test_needs_an_active_region(self) -> None:
+        self.create_sheet()
+        self.assertFalse(bpy.ops.turkey.duplicate_region.poll())

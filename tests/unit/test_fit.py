@@ -5,6 +5,7 @@ import math
 import unittest
 
 from core.fit import (
+    Variation,
     alignment_angle,
     axis_scales,
     convex_hull,
@@ -269,3 +270,42 @@ class TestRealProportions(RectAssertions):
         fitted = fit_island(strip(10), STRIP_V, TileAxis.V, True, False, sheet_size=(2.0, 1.0))
         self.assertAlmostEqual(bounds(fitted).height, 10 * STRIP_V.width * 2)
 
+
+class TestVariation(RectAssertions):
+    def test_turn_keeps_bounds_and_reverses(self) -> None:
+        island = [quad(0, 0, 2, 1)]
+        plain = fit_island(island, WIDE, TileAxis.NONE, True, False)
+        turned = fit_island(
+            island, WIDE, TileAxis.NONE, True, False, variation=Variation(turn=True)
+        )
+        self.assertRectAlmostEqual(bounds(turned), WIDE)
+        self.assertAlmostEqual(turned[0][0][0], plain[0][2][0])
+        self.assertAlmostEqual(turned[0][0][1], plain[0][2][1])
+
+    def test_turn_needs_rotation_allowed(self) -> None:
+        island = [quad(0, 0, 2, 1)]
+        plain = fit_island(island, WIDE, TileAxis.NONE, False, False)
+        turned = fit_island(
+            island, WIDE, TileAxis.NONE, False, False, variation=Variation(turn=True)
+        )
+        self.assertEqual(plain, turned)
+
+    def test_flip_needs_flip_allowed(self) -> None:
+        island = [quad(0, 0, 2, 1)]
+        flipped = fit_island(
+            island, WIDE, TileAxis.NONE, True, True, variation=Variation(flip=True)
+        )
+        self.assertTrue(is_mirrored(flipped))
+        kept = fit_island(island, WIDE, TileAxis.NONE, True, False, variation=Variation(flip=True))
+        self.assertFalse(is_mirrored(kept))
+
+    def test_offset_only_moves_along_strips(self) -> None:
+        moved = fit_island(
+            strip(10), STRIP_V, TileAxis.V, True, False, variation=Variation(offset=0.3)
+        )
+        self.assertAlmostEqual(bounds(moved).v_min, STRIP_V.v_min + 0.3)
+        self.assertAlmostEqual(bounds(moved).u_min, STRIP_V.u_min)
+        panel = fit_island(
+            [quad(0, 0, 1, 2)], PANEL, TileAxis.NONE, True, False, variation=Variation(offset=0.3)
+        )
+        self.assertRectAlmostEqual(bounds(panel), PANEL)

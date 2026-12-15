@@ -110,7 +110,7 @@ class TestHotspot(HotspotTestCase):
         small = self.sheet.regions[0]
         small.zone_uid = self.sheet.zones[0].uid
         self.build([(0, 0, 0.2, 0.2)])
-        bpy.ops.turkey.hotspot(variation=0.0, exclude_zones={str(small.zone_uid)})
+        bpy.ops.turkey.hotspot(variation=0.0, use_zones={"0"})
         self.assertNotEqual(self.region_of(0), "Small")
 
     def test_excluding_everything_is_cancelled(self) -> None:
@@ -281,3 +281,32 @@ class TestRepeatedFits(HotspotTestCase):
         bpy.ops.turkey.hotspot(variation=0.1, seed=0)
         self.assertEqual(picks(), first)
 
+
+class TestRandomizing(HotspotTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # 0.1 m x 3 m planks: they go to Strip (tiles along V).
+        self.build([(x * 2.0, 0, 0.1, 3.0) for x in range(6)])
+
+    def starts(self) -> list[float]:
+        return [round(self.bounds(i)[1], 4) for i in range(6)]
+
+    def test_offset_along_strip_varies(self) -> None:
+        bpy.ops.turkey.hotspot(variation=0.0)
+        # All in Strip (u 0.9 to 0.95). region_of can't tell: a shifted plank may start
+        # inside Large's V range.
+        for i in range(6):
+            u0, _v0, u1, _v1 = self.bounds(i)
+            self.assertAlmostEqual(u0, 0.9, places=5)
+            self.assertAlmostEqual(u1, 0.95, places=5)
+        self.assertGreater(len(set(self.starts())), 1)
+
+    def test_offset_can_be_turned_off(self) -> None:
+        bpy.ops.turkey.hotspot(variation=0.0, random_offset=False)
+        self.assertEqual(set(self.starts()), {0.0})
+
+    def test_seed_changes_offset(self) -> None:
+        bpy.ops.turkey.hotspot(variation=0.0, seed=1)
+        first = self.starts()
+        bpy.ops.turkey.hotspot(variation=0.0, seed=2)
+        self.assertNotEqual(self.starts(), first)
