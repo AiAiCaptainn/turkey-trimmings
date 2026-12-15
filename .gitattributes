@@ -1,0 +1,17 @@
+# Normalise line endings: LF in the repository and in working copies on every OS.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binary assets: never touch line endings or try to diff.
+*.blend binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.exr   binary
+*.tga   binary
+*.tif   binary
+*.tiff  binary
+*.zip   binary
