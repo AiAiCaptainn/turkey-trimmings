@@ -1,0 +1,24 @@
+# Private design notes (not part of the repository)
+spec.txt
+
+# Build output
+dist/
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Blender backups
+*.blend1
+*.blend2
+*.blend@
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
