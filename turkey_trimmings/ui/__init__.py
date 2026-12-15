@@ -5,7 +5,9 @@
 
 import bpy
 
+from . import panels
+
 # Classes to register, in order. Unregistration runs in reverse.
-classes: tuple[type, ...] = ()
+classes: tuple[type, ...] = (*panels.classes,)
 
 register, unregister = bpy.utils.register_classes_factory(classes)

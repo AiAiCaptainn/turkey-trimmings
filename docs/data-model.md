@@ -1,7 +1,8 @@
 # Trim sheet data model
 
-**Status: proposal (data version 1).** Nothing here is implemented yet. Once released,
-everything in this document is a file format: see AGENTS.md §4.4 before changing it.
+**Status: implemented, unreleased (data version 1).** Code: `turkey_trimmings/props/`.
+Once released, everything in this document is a file format: see AGENTS.md §4.4 before
+changing it.
 
 ## Overview
 
@@ -114,7 +115,10 @@ These were checked with a headless script before writing this proposal:
 3. **Unset properties are not stored.** Reading one returns the *current code's* default.
    This is why `data_version` defaults to `0` and is written explicitly on creation: if it
    defaulted to the current version, an old file that never wrote it would look up to
-   date, and its migration would be skipped.
+   date, and its migration would be skipped. For the same reason, the operators that
+   create a sheet, zone or region write all their fields explicitly
+   (`SHEET_STORED_FIELDS`, `ZONE_STORED_FIELDS`, `REGION_STORED_FIELDS` in
+   `props/types.py`), so a later change of default never alters existing data.
 4. **Asset metadata refuses ID pointers.** Assigning a data-block raises an error, so the
    summary uses only strings, ints and float arrays.
 
