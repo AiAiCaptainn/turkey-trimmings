@@ -126,6 +126,15 @@ def alignment_angle(points: list[Vec2]) -> float:
     return best_angle
 
 
+def aligned_size(points: list[Vec2]) -> tuple[float, float]:
+    """Width and height of the points' minimum-area bounding rectangle, in the
+    orientation ``fit_island`` straightens them to (before any 90° turn)."""
+    if not points:
+        return (0.0, 0.0)
+    bounds = _bounds(_rotate_points(points, -alignment_angle(points)))
+    return (bounds.width, bounds.height)
+
+
 def _fold_angle(angle: float) -> float:
     """Reduce an angle modulo 90° into (-45°, 45°]."""
     quarter = math.pi / 2

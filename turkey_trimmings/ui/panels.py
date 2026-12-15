@@ -189,6 +189,8 @@ def draw_trim_sheet(layout, context) -> None:
     _draw_sheet_settings(col, sheet)
     _draw_zones(col, sheet)
     _draw_regions(col, sheet)
+    col.separator()
+    col.operator("turkey.hotspot", icon="AUTO")
     _draw_asset(col, material)
     col.separator()
     col.operator("turkey.clear_sheet", icon="TRASH")
@@ -235,6 +237,21 @@ class TURKEY_PT_image_overlay(bpy.types.Panel):
         col.active = settings.show_regions
         col.prop(settings, "show_labels")
         col.prop(settings, "fill_opacity", slider=True)
+
+
+def draw_uv_menu(self, context) -> None:
+    """Entries appended to the UV menus of the 3D Viewport and UV editor."""
+    layout = self.layout
+    layout.separator()
+    layout.operator("turkey.hotspot", icon="AUTO")
+    layout.operator("turkey.apply_region", text="Apply active trim", icon="UV")
+
+
+# (menu class name, draw function) pairs appended on register.
+menu_entries = (
+    ("VIEW3D_MT_uv_map", draw_uv_menu),
+    ("IMAGE_MT_uvs", draw_uv_menu),
+)
 
 
 classes = (

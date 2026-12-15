@@ -10,4 +10,16 @@ from . import panels
 # Classes to register, in order. Unregistration runs in reverse.
 classes: tuple[type, ...] = (*panels.classes,)
 
-register, unregister = bpy.utils.register_classes_factory(classes)
+_register_classes, _unregister_classes = bpy.utils.register_classes_factory(classes)
+
+
+def register() -> None:
+    _register_classes()
+    for menu, draw in panels.menu_entries:
+        getattr(bpy.types, menu).append(draw)
+
+
+def unregister() -> None:
+    for menu, draw in reversed(panels.menu_entries):
+        getattr(bpy.types, menu).remove(draw)
+    _unregister_classes()

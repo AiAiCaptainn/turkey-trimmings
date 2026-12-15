@@ -28,6 +28,10 @@ def _snapshot() -> dict[str, frozenset[str]]:
         # Count copies: a leaked handler added again has the same id as the first one.
         counts = Counter(map(id, getattr(bpy.app.handlers, name)))
         snapshot[f"handlers.{name}"] = frozenset(counts.items())
+    for menu in ("VIEW3D_MT_uv_map", "IMAGE_MT_uvs"):
+        draw = getattr(bpy.types, menu).draw
+        funcs = getattr(draw, "_draw_funcs", [draw])
+        snapshot[f"menu.{menu}"] = frozenset(Counter(map(id, funcs)).items())
     return snapshot
 
 

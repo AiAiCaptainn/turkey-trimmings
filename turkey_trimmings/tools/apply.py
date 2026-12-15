@@ -24,3 +24,7 @@ class TURKEY_TL_apply_trim(bpy.types.WorkSpaceTool):
     def draw_settings(context, layout, tool):
         props = tool.operator_properties("turkey.apply_region_at_cursor")
         layout.prop(props, "assign_material")
+        layout.prop(props, "use_split_angle")
+        sub = layout.row()
+        sub.active = props.use_split_angle
+        sub.prop(props, "split_angle", text="")

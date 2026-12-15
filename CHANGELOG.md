@@ -29,3 +29,12 @@ All notable changes to this project are documented here. The format follows
   asset metadata. Tags and summary are kept up to date on every save (user-added tags are
   never touched). The Trim Sheet panel can set the asset's preferred import method and
   warns about absolute texture paths. See docs/asset-library.md.
+- Automatic hotspotting (**Hotspot selected faces**, in the Trim Sheet panel and the UV
+  menus of the 3D Viewport and UV editor): each selected island goes to the region whose
+  real-world size and shape match it best, taking object scale into account. Tiling
+  strips are matched on their width only. Regions with Hotspot off are never chosen, and
+  whole zones can be skipped. Regions within the **Variation** margin of the best match
+  are picked at random (change **Seed** for a different pick).
+- **Split at sharp edges** option for click-to-apply, the Apply Trim tool and
+  hotspotting: faces meeting at more than the split angle (default 60°) are fitted as
+  separate islands, even when their UVs are connected.

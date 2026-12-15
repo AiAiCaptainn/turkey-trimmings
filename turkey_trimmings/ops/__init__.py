@@ -5,9 +5,9 @@
 
 import bpy
 
-from . import apply, assets, sheet
+from . import apply, assets, hotspot, sheet
 
 # Classes to register, in order. Unregistration runs in reverse.
-classes: tuple[type, ...] = (*sheet.classes, *apply.classes, *assets.classes)
+classes: tuple[type, ...] = (*sheet.classes, *apply.classes, *hotspot.classes, *assets.classes)
 
 register, unregister = bpy.utils.register_classes_factory(classes)
