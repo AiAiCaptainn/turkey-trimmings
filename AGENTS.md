@@ -125,6 +125,13 @@ format.**
   upgrades older data in place.
 - **Don't rename or remove** stored properties or enum items without a migration. Adding
   new properties with sensible defaults is fine.
+- **Enum values are stored by their number, not their identifier.** Every stored enum item
+  has an explicit, permanent number (`("U", "U", "...", 1)`), and retired numbers are never
+  reused. Reordering items is safe; renumbering silently loses data. This was verified on
+  5.3.1.
+- **Unset properties are not saved,** and reading one returns the *current* default. So
+  `data_version` defaults to `0` and is written explicitly when data is created. Otherwise
+  old files would look up to date. The full format is in [docs/data-model.md](docs/data-model.md).
 - Store UV rectangles in normalised 0–1 space. Store pixel sizes and physical sizes
   (metres) separately. Don't store values that can be derived from others.
 - If the extension is not installed, the data must still survive as raw ID properties.
