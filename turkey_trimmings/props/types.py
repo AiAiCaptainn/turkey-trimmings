@@ -18,6 +18,8 @@ from bpy.props import (
     StringProperty,
 )
 
+from .updates import on_change
+
 # Bump when stored data changes meaning or layout, and add a migration.
 DATA_VERSION = 1
 
@@ -42,6 +44,7 @@ class TurkeyTrimZone(bpy.types.PropertyGroup):
         name="Name",
         description="Zone name, also used as an asset tag",
         default="Zone",
+        update=on_change,
     )
     color: FloatVectorProperty(
         name="Color",
@@ -51,6 +54,7 @@ class TurkeyTrimZone(bpy.types.PropertyGroup):
         min=0.0,
         max=1.0,
         default=(0.9, 0.5, 0.2, 1.0),
+        update=on_change,
     )
 
 
@@ -67,12 +71,14 @@ class TurkeyTrimRegion(bpy.types.PropertyGroup):
         name="Name",
         description="Region name",
         default="Region",
+        update=on_change,
     )
     zone_uid: IntProperty(
         name="Zone",
         description="The zone this region belongs to. 0 means no zone",
         default=0,
         min=0,
+        update=on_change,
     )
     uv_min: FloatVectorProperty(
         name="Min",
@@ -82,6 +88,7 @@ class TurkeyTrimRegion(bpy.types.PropertyGroup):
         max=1.0,
         precision=4,
         default=(0.0, 0.0),
+        update=on_change,
     )
     uv_max: FloatVectorProperty(
         name="Max",
@@ -91,12 +98,14 @@ class TurkeyTrimRegion(bpy.types.PropertyGroup):
         max=1.0,
         precision=4,
         default=(1.0, 1.0),
+        update=on_change,
     )
     tile_axis: EnumProperty(
         name="Tiling",
         description="Axis along which the trim repeats past its bounds",
         items=TILE_AXIS_ITEMS,
         default="NONE",
+        update=on_change,
     )
     allow_rotate: BoolProperty(
         name="Allow rotation",
@@ -134,6 +143,7 @@ class TurkeyTrimSheet(bpy.types.PropertyGroup):
         name="Image",
         description="The sheet's reference texture. Its size is the pixel grid",
         type=bpy.types.Image,
+        update=on_change,
     )
     physical_size: FloatVectorProperty(
         name="Physical size",
@@ -160,7 +170,9 @@ class TurkeyTrimSheet(bpy.types.PropertyGroup):
         min=1,
     )
     active_zone_index: IntProperty(name="Active zone", default=0, min=0)
-    active_region_index: IntProperty(name="Active region", default=0, min=0)
+    active_region_index: IntProperty(
+        name="Active region", default=0, min=0, update=on_change
+    )
 
 
 # Fields written explicitly on creation, so a future change of default never alters

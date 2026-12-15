@@ -13,3 +13,7 @@ All notable changes to this project are documented here. The format follows
 - "Trim Sheet" panel in Material Properties and in the UV editor sidebar (Trim tab):
   create a sheet (detects the texture from the material's nodes), edit zones and
   regions, and see warnings for invalid regions and strips that can't tile.
+- UV / image editor overlay: draws the active material's trim regions over the sheet
+  image (or an empty UV editor), filled with their zone color. The active region is
+  outlined in white, problem regions in red, and names are shown where they fit. Toggles
+  for regions, labels and fill opacity are under Overlays → Trim Sheet.

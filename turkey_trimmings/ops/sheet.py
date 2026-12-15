@@ -21,6 +21,7 @@ from ..props.access import (
     store_fields,
     zone_by_uid,
 )
+from ..props.updates import tag_image_editors
 
 # Distinct, readable overlay colors, cycled for new zones.
 ZONE_PALETTE = (
@@ -67,6 +68,7 @@ class TURKEY_OT_create_sheet(bpy.types.Operator):
             sheet.image = find_sheet_image(material)
         if sheet.image is None:
             self.report({"WARNING"}, "No image texture found. Pick the sheet image by hand")
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -87,6 +89,7 @@ class TURKEY_OT_clear_sheet(bpy.types.Operator):
 
     def execute(self, context):
         active_material(context).property_unset("turkey_trim")
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -109,6 +112,7 @@ class TURKEY_OT_add_zone(bpy.types.Operator):
         zone.color = ZONE_PALETTE[count % len(ZONE_PALETTE)]
         store_fields(zone, ZONE_STORED_FIELDS)
         sheet.active_zone_index = count
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -132,6 +136,7 @@ class TURKEY_OT_remove_zone(bpy.types.Operator):
                 region.zone_uid = 0
         sheet.zones.remove(index)
         sheet.active_zone_index = max(0, min(index, len(sheet.zones) - 1))
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -155,6 +160,7 @@ class TURKEY_OT_add_region(bpy.types.Operator):
             region.zone_uid = sheet.zones[sheet.active_zone_index].uid
         store_fields(region, REGION_STORED_FIELDS)
         sheet.active_region_index = count
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -174,6 +180,7 @@ class TURKEY_OT_remove_region(bpy.types.Operator):
         index = sheet.active_region_index
         sheet.regions.remove(index)
         sheet.active_region_index = max(0, min(index, len(sheet.regions) - 1))
+        tag_image_editors(context)
         return {"FINISHED"}
 
 
@@ -213,6 +220,7 @@ class TURKEY_OT_set_region_zone(bpy.types.Operator):
             self.report({"ERROR"}, "That zone no longer exists")
             return {"CANCELLED"}
         sheet.regions[sheet.active_region_index].zone_uid = uid
+        tag_image_editors(context)
         return {"FINISHED"}
 
 

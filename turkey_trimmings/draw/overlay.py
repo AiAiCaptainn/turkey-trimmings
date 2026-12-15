@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Turkey Trimmings contributors
+
+"""Draws the active trim sheet's regions over the image / UV editor.
+
+The callback runs in POST_PIXEL. Region geometry is built once in UV space and
+cached as GPU batches; panning and zooming only change the matrix that maps UV
+space to pixels, so batches are rebuilt only when the regions themselves change.
+"""
+
+import blf
+import bpy
+import gpu
+from gpu_extras.batch import batch_for_shader
+
+from ..core.overlay import (
+    ACTIVE_COLOR,
+    NO_ZONE_COLOR,
+    RegionShape,
+    build_geometry,
+    label_fits,
+)
+from ..core.regions import rect_problems
+from ..props.access import (
+    active_sheet,
+    image_size,
+    region_rect,
+    region_tile_axis,
+    zone_by_uid,
+)
+
+LINE_WIDTH = 1.5
+ACTIVE_LINE_WIDTH = 3.0
+LABEL_SIZE = 11
+LABEL_PADDING = 4
+
+# Batches are GPU resources: keep them only for as long as the regions are unchanged.
+_cache: dict[str, object] = {"key": None, "batches": None}
+
+
+def visible_sheet(space, window_manager, sheet):
+    """The sheet to draw in this editor, or None. Plain objects in, so it is testable."""
+    if space is None or sheet is None:
+        return None
+    if not space.overlay.show_overlays:
+        return None
+    if not window_manager.turkey_overlay.show_regions:
+        return None
+    # Only over the sheet's own image, or over an empty UV editor.
+    if space.image is not None and space.image != sheet.image:
+        return None
+    return sheet
+
+
+def region_shapes(sheet) -> list[RegionShape]:
+    size = image_size(sheet)
+    shapes = []
+    for index, region in enumerate(sheet.regions):
+        rect = region_rect(region)
+        zone = zone_by_uid(sheet, region.zone_uid)
+        shapes.append(
+            RegionShape(
+                rect=rect,
+                color=tuple(zone.color) if zone is not None else NO_ZONE_COLOR,
+                label=region.name,
+                is_active=index == sheet.active_region_index,
+                has_problem=bool(rect_problems(rect, region_tile_axis(region), size)),
+            )
+        )
+    return shapes
+
+
+def _build_batches(shapes: list[RegionShape], fill_opacity: float) -> dict:
+    geo = build_geometry(shapes, fill_opacity)
+    fill_shader = gpu.shader.from_builtin("FLAT_COLOR")
+    line_shader = gpu.shader.from_builtin("POLYLINE_FLAT_COLOR")
+    active_shader = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
+    batches = {}
+    if geo.fill_pos:
+        batches["fill"] = (
+            fill_shader,
+            batch_for_shader(fill_shader, "TRIS", {"pos": geo.fill_pos, "color": geo.fill_color}),
+        )
+        batches["lines"] = (
+            line_shader,
+            batch_for_shader(line_shader, "LINES", {"pos": geo.line_pos, "color": geo.line_color}),
+        )
+    if geo.active_pos:
+        batches["active"] = (
+            active_shader,
+            batch_for_shader(active_shader, "LINES", {"pos": geo.active_pos}),
+        )
+    return batches
+
+
+def _batches(shapes: list[RegionShape], fill_opacity: float) -> dict:
+    key = (tuple(shapes), round(fill_opacity, 4))
+    if _cache["key"] != key:
+        _cache["batches"] = _build_batches(shapes, fill_opacity)
+        _cache["key"] = key
+    return _cache["batches"]
+
+
+def clear_cache() -> None:
+    _cache["key"] = None
+    _cache["batches"] = None
+
+
+def _draw_labels(shapes: list[RegionShape], to_px, ui_scale: float) -> None:
+    font = 0
+    blf.size(font, LABEL_SIZE * ui_scale)
+    blf.color(font, 1.0, 1.0, 1.0, 0.9)
+    blf.enable(font, blf.SHADOW)
+    blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
+    blf.shadow_offset(font, 1, -1)
+    padding = LABEL_PADDING * ui_scale
+    try:
+        for shape in shapes:
+            if not shape.label:
+                continue
+            x0, y0 = to_px(shape.rect.u_min, shape.rect.v_min)
+            x1, y1 = to_px(shape.rect.u_max, shape.rect.v_max)
+            text_w, text_h = blf.dimensions(font, shape.label)
+            if not label_fits((x1 - x0, y1 - y0), (text_w, text_h), padding):
+                continue
+            blf.position(font, x0 + padding, y1 - padding - text_h, 0)
+            blf.draw(font, shape.label)
+    finally:
+        blf.disable(font, blf.SHADOW)
+
+
+def draw_callback() -> None:
+    context = bpy.context
+    sheet = visible_sheet(context.space_data, context.window_manager, active_sheet(context))
+    if sheet is None or not len(sheet.regions):
+        return
+
+    settings = context.window_manager.turkey_overlay
+    region = context.region
+    shapes = region_shapes(sheet)
+    batches = _batches(shapes, settings.fill_opacity)
+
+    # UV space -> region pixels: view2d maps the 0-1 UV square onto the image.
+    v2d = region.view2d
+    ox, oy = v2d.view_to_region(0.0, 0.0, clip=False)
+    ux, uy = v2d.view_to_region(1.0, 1.0, clip=False)
+    scale_u, scale_v = ux - ox, uy - oy
+    viewport = (region.width, region.height)
+
+    gpu.state.blend_set("ALPHA")
+    with gpu.matrix.push_pop():
+        gpu.matrix.translate((ox, oy))
+        gpu.matrix.scale((scale_u, scale_v))
+        if "fill" in batches:
+            shader, batch = batches["fill"]
+            batch.draw(shader)
+            shader, batch = batches["lines"]
+            shader.bind()
+            shader.uniform_float("viewportSize", viewport)
+            shader.uniform_float("lineWidth", LINE_WIDTH)
+            batch.draw(shader)
+        if "active" in batches:
+            shader, batch = batches["active"]
+            shader.bind()
+            shader.uniform_float("viewportSize", viewport)
+            shader.uniform_float("lineWidth", ACTIVE_LINE_WIDTH)
+            shader.uniform_float("color", ACTIVE_COLOR)
+            batch.draw(shader)
+    gpu.state.blend_set("NONE")
+
+    if settings.show_labels:
+        _draw_labels(
+            shapes,
+            lambda u, v: (ox + u * scale_u, oy + v * scale_v),
+            context.preferences.system.ui_scale,
+        )

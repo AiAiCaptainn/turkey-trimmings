@@ -176,9 +176,29 @@ class TURKEY_PT_uv_trim_sheet(bpy.types.Panel):
         draw_trim_sheet(self.layout, context)
 
 
+class TURKEY_PT_image_overlay(bpy.types.Panel):
+    """Trim sheet section in the image editor's Overlays popover."""
+
+    bl_label = "Trim Sheet"
+    bl_space_type = "IMAGE_EDITOR"
+    bl_region_type = "HEADER"
+    bl_parent_id = "IMAGE_PT_overlay"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.active = context.space_data.overlay.show_overlays
+        settings = context.window_manager.turkey_overlay
+        layout.prop(settings, "show_regions")
+        col = layout.column()
+        col.active = settings.show_regions
+        col.prop(settings, "show_labels")
+        col.prop(settings, "fill_opacity", slider=True)
+
+
 classes = (
     TURKEY_UL_zones,
     TURKEY_UL_regions,
     TURKEY_PT_material_trim_sheet,
     TURKEY_PT_uv_trim_sheet,
+    TURKEY_PT_image_overlay,
 )
