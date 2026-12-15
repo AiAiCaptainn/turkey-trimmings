@@ -7,6 +7,7 @@ from core.overlay import (
     PROBLEM_COLOR,
     RegionShape,
     build_geometry,
+    label_box,
     label_fits,
     rect_outline,
     rect_triangles,
@@ -55,6 +56,25 @@ class TestBuildGeometry(unittest.TestCase):
     def test_empty(self) -> None:
         geo = build_geometry([], 0.15)
         self.assertEqual((geo.fill_pos, geo.line_pos, geo.active_pos), ([], [], []))
+
+
+class TestLabelBox(unittest.TestCase):
+    REGION = Rect(100, 50, 300, 250)  # pixels
+
+    def test_box_in_top_left_corner(self) -> None:
+        box = label_box(self.REGION, (60, 12), padding=4, inset=3)
+        self.assertEqual(box, Rect(104, 228, 170, 246))
+
+    def test_box_wraps_text_with_inset(self) -> None:
+        box = label_box(self.REGION, (60, 12), padding=4, inset=3)
+        self.assertEqual((box.width, box.height), (66, 18))
+
+    def test_none_when_box_does_not_fit(self) -> None:
+        self.assertIsNone(label_box(Rect(0, 0, 70, 100), (60, 12), padding=4, inset=3))
+        self.assertIsNone(label_box(Rect(0, 0, 300, 25), (60, 12), padding=4, inset=3))
+
+    def test_exact_fit(self) -> None:
+        self.assertIsNotNone(label_box(Rect(0, 0, 74, 26), (60, 12), padding=4, inset=3))
 
 
 class TestLabelFits(unittest.TestCase):

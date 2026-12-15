@@ -72,6 +72,24 @@ def build_geometry(shapes: list[RegionShape], fill_opacity: float) -> OverlayGeo
     return geo
 
 
+def label_box(
+    region_px: Rect, text_size: tuple[float, float], padding: float, inset: float
+) -> Rect | None:
+    """Pixel rect of a label's backing box in the region's top-left corner, or None
+    when the box plus padding doesn't fit inside the region.
+
+    ``padding`` separates the box from the region's edges; ``inset`` separates the
+    text from the box's edges.
+    """
+    box_w = text_size[0] + 2 * inset
+    box_h = text_size[1] + 2 * inset
+    if not label_fits((region_px.width, region_px.height), (box_w, box_h), padding):
+        return None
+    x0 = region_px.u_min + padding
+    y1 = region_px.v_max - padding
+    return Rect(x0, y1 - box_h, x0 + box_w, y1)
+
+
 def label_fits(
     box_size: tuple[float, float], text_size: tuple[float, float], padding: float
 ) -> bool:

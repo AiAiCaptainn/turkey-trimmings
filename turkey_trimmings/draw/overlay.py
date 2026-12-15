@@ -18,9 +18,10 @@ from ..core.overlay import (
     NO_ZONE_COLOR,
     RegionShape,
     build_geometry,
-    label_fits,
+    label_box,
+    rect_triangles,
 )
-from ..core.regions import rect_problems
+from ..core.regions import Rect, rect_problems
 from ..props.access import (
     active_sheet,
     image_size,
@@ -33,6 +34,8 @@ LINE_WIDTH = 1.5
 ACTIVE_LINE_WIDTH = 3.0
 LABEL_SIZE = 11
 LABEL_PADDING = 4
+LABEL_INSET = 3
+LABEL_BOX_COLOR = (0.0, 0.0, 0.0, 0.6)
 
 # Batches are GPU resources: keep them only for as long as the regions are unchanged.
 _cache: dict[str, object] = {"key": None, "batches": None}
@@ -107,26 +110,41 @@ def clear_cache() -> None:
 
 
 def _draw_labels(shapes: list[RegionShape], to_px, ui_scale: float) -> None:
+    """Names on dark backing boxes, so they read on light and dark sheets alike."""
     font = 0
     blf.size(font, LABEL_SIZE * ui_scale)
-    blf.color(font, 1.0, 1.0, 1.0, 0.9)
-    blf.enable(font, blf.SHADOW)
-    blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
-    blf.shadow_offset(font, 1, -1)
     padding = LABEL_PADDING * ui_scale
-    try:
-        for shape in shapes:
-            if not shape.label:
-                continue
-            x0, y0 = to_px(shape.rect.u_min, shape.rect.v_min)
-            x1, y1 = to_px(shape.rect.u_max, shape.rect.v_max)
-            text_w, text_h = blf.dimensions(font, shape.label)
-            if not label_fits((x1 - x0, y1 - y0), (text_w, text_h), padding):
-                continue
-            blf.position(font, x0 + padding, y1 - padding - text_h, 0)
-            blf.draw(font, shape.label)
-    finally:
-        blf.disable(font, blf.SHADOW)
+    inset = LABEL_INSET * ui_scale
+    # Height of a full line, so boxes are the same height whatever the letters.
+    line_h = blf.dimensions(font, "Hg")[1]
+
+    placed: list[tuple[Rect, str]] = []
+    for shape in shapes:
+        if not shape.label:
+            continue
+        x0, y0 = to_px(shape.rect.u_min, shape.rect.v_min)
+        x1, y1 = to_px(shape.rect.u_max, shape.rect.v_max)
+        text_w = blf.dimensions(font, shape.label)[0]
+        box = label_box(Rect(x0, y0, x1, y1), (text_w, line_h), padding, inset)
+        if box is not None:
+            placed.append((box, shape.label))
+    if not placed:
+        return
+
+    shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+    tris = [vert for box, _label in placed for vert in rect_triangles(box)]
+    batch = batch_for_shader(shader, "TRIS", {"pos": tris})
+    gpu.state.blend_set("ALPHA")
+    shader.uniform_float("color", LABEL_BOX_COLOR)
+    batch.draw(shader)
+    gpu.state.blend_set("NONE")
+
+    blf.color(font, 1.0, 1.0, 1.0, 1.0)
+    # Baseline sits above the descender space that "Hg" includes.
+    descent = line_h - blf.dimensions(font, "H")[1]
+    for box, label in placed:
+        blf.position(font, box.u_min + inset, box.v_min + inset + descent, 0)
+        blf.draw(font, label)
 
 
 def draw_callback() -> None:
