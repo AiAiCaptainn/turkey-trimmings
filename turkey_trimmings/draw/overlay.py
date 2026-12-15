@@ -21,6 +21,7 @@ from ..core.overlay import (
     label_box,
     rect_triangles,
 )
+from ..core.edit import handle_points
 from ..core.regions import Rect, rect_problems
 from ..props.access import (
     active_sheet,
@@ -29,6 +30,7 @@ from ..props.access import (
     region_tile_axis,
     zone_by_uid,
 )
+from ..tools.edit import EDIT_TOOL_IDNAME
 
 LINE_WIDTH = 1.5
 ACTIVE_LINE_WIDTH = 3.0
@@ -36,6 +38,10 @@ LABEL_SIZE = 11
 LABEL_PADDING = 4
 LABEL_INSET = 3
 LABEL_BOX_COLOR = (0.0, 0.0, 0.0, 0.6)
+HANDLE_HALF_SIZE = 3.5
+HANDLE_BORDER = 1.0
+HANDLE_COLOR = (1.0, 1.0, 1.0, 1.0)
+HANDLE_BORDER_COLOR = (0.0, 0.0, 0.0, 0.8)
 
 # Batches are GPU resources: keep them only for as long as the regions are unchanged.
 _cache: dict[str, object] = {"key": None, "batches": None}
@@ -147,6 +153,31 @@ def _draw_labels(shapes: list[RegionShape], to_px, ui_scale: float) -> None:
         blf.draw(font, label)
 
 
+def edit_tool_active(context) -> bool:
+    """True when the Edit Trim Regions tool is the active tool of this image editor."""
+    tool = context.workspace.tools.from_space_image_mode(context.space_data.mode, create=False)
+    return tool is not None and tool.idname == EDIT_TOOL_IDNAME
+
+
+def _draw_handles(rect: Rect, to_px, ui_scale: float) -> None:
+    """Small squares on the active region's corners and edge midpoints. Few vertices, so
+    they are built per draw rather than cached."""
+    half = HANDLE_HALF_SIZE * ui_scale
+    border = half + HANDLE_BORDER * ui_scale
+    outer, inner = [], []
+    for u, v in handle_points(rect):
+        x, y = to_px(u, v)
+        outer.extend(rect_triangles(Rect(x - border, y - border, x + border, y + border)))
+        inner.extend(rect_triangles(Rect(x - half, y - half, x + half, y + half)))
+    shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+    gpu.state.blend_set("ALPHA")
+    for verts, color in ((outer, HANDLE_BORDER_COLOR), (inner, HANDLE_COLOR)):
+        batch = batch_for_shader(shader, "TRIS", {"pos": verts})
+        shader.uniform_float("color", color)
+        batch.draw(shader)
+    gpu.state.blend_set("NONE")
+
+
 def draw_callback() -> None:
     context = bpy.context
     sheet = visible_sheet(context.space_data, context.window_manager, active_sheet(context))
@@ -186,9 +217,12 @@ def draw_callback() -> None:
             batch.draw(shader)
     gpu.state.blend_set("NONE")
 
+    def to_px(u, v):
+        return (ox + u * scale_u, oy + v * scale_v)
+
+    ui_scale = context.preferences.system.ui_scale
     if settings.show_labels:
-        _draw_labels(
-            shapes,
-            lambda u, v: (ox + u * scale_u, oy + v * scale_v),
-            context.preferences.system.ui_scale,
-        )
+        _draw_labels(shapes, to_px, ui_scale)
+    active = sheet.active_region_index
+    if 0 <= active < len(shapes) and edit_tool_active(context):
+        _draw_handles(shapes[active].rect, to_px, ui_scale)

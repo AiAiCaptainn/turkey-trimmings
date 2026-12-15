@@ -6,10 +6,15 @@
 import bpy
 
 from .apply import TURKEY_TL_apply_trim
+from .edit import TURKEY_TL_edit_regions_uv, TURKEY_TL_edit_regions_view
 
 # (tool class, register_tool keyword arguments) pairs. Tools are registered with
 # bpy.utils.register_tool rather than register_class.
-_tools: tuple[tuple[type, dict], ...] = ((TURKEY_TL_apply_trim, {"separator": True}),)
+_tools: tuple[tuple[type, dict], ...] = (
+    (TURKEY_TL_apply_trim, {"separator": True}),
+    (TURKEY_TL_edit_regions_uv, {}),
+    (TURKEY_TL_edit_regions_view, {"separator": True}),
+)
 
 
 def register() -> None:

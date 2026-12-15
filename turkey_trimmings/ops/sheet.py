@@ -151,17 +151,22 @@ class TURKEY_OT_add_region(bpy.types.Operator):
         return _editable_sheet(context) is not None
 
     def execute(self, context):
-        sheet = active_sheet(context)
-        count = len(sheet.regions)
-        region = sheet.regions.add()
-        region.uid = allocate_uid(sheet)
-        region.name = f"Region {count + 1}"
-        if sheet.active_zone_index < len(sheet.zones):
-            region.zone_uid = sheet.zones[sheet.active_zone_index].uid
-        store_fields(region, REGION_STORED_FIELDS)
-        sheet.active_region_index = count
+        add_region(active_sheet(context))
         tag_image_editors(context)
         return {"FINISHED"}
+
+
+def add_region(sheet):
+    """Add a region in the active zone, with every field stored, and make it active."""
+    count = len(sheet.regions)
+    region = sheet.regions.add()
+    region.uid = allocate_uid(sheet)
+    region.name = f"Region {count + 1}"
+    if sheet.active_zone_index < len(sheet.zones):
+        region.zone_uid = sheet.zones[sheet.active_zone_index].uid
+    store_fields(region, REGION_STORED_FIELDS)
+    sheet.active_region_index = count
+    return region
 
 
 class TURKEY_OT_remove_region(bpy.types.Operator):

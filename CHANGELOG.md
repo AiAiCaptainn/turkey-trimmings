@@ -38,3 +38,9 @@ All notable changes to this project are documented here. The format follows
 - **Split at sharp edges** option for click-to-apply, the Apply Trim tool and
   hotspotting: faces meeting at more than the split angle (default 60°) are fitted as
   separate islands, even when their UVs are connected.
+- **Edit Trim Regions** tool in the UV editor and Image Editor toolbars: drag a region
+  to move it, drag its edges or corners (shown as handles on the active region) to
+  resize it, and drag on empty space or Shift-drag anywhere to draw a new region. Click
+  a region to make it active, and press X or Delete to remove it. Edges snap to whole
+  sheet pixels, to other regions' edges and to the sheet border; hold Ctrl to snap to a
+  coarser grid (16 px by default). Esc or right click cancels a drag.
