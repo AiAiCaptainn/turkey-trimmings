@@ -97,10 +97,20 @@ asset_data["turkey_trim"] = {
     "region_count": 24,
     "zones": "Brushed iron;Anodized aluminium",   # ';'-separated names
     "physical_size": [2.0, 2.0],
+    "tags": "trim sheet;Brushed iron;Anodized aluminium",  # tags this add-on added
 }
 ```
 
 Plus tags: `trim sheet` and each zone name, so the Asset Browser's own search finds them.
+The `tags` entry records which tags the add-on added, so a later sync (e.g. after a zone
+is renamed) removes only those and never a tag the user added. `;` in zone names is
+stored as `,`.
+
+The summary is synced when a material is marked with *Mark as trim asset*, by *Update
+asset metadata*, and before every save. Linked materials are never synced: their
+metadata belongs to the library file. Code: `turkey_trimmings/assets/`,
+`turkey_trimmings/core/asset_summary.py`. Setup guide:
+[asset-library.md](asset-library.md).
 
 ## Storage rules (verified on Blender 5.3.1)
 

@@ -4,6 +4,7 @@
 """register() and unregister() must mirror each other exactly (AGENTS.md section 4.2)."""
 
 import unittest
+from collections import Counter
 
 import bpy
 
@@ -23,6 +24,10 @@ _WATCHED_TYPES = (
 def _snapshot() -> dict[str, frozenset[str]]:
     snapshot = {t.__name__: frozenset(dir(t)) for t in _WATCHED_TYPES}
     snapshot["bpy.types"] = frozenset(dir(bpy.types))
+    for name in ("save_pre", "save_post", "load_pre", "load_post", "depsgraph_update_post"):
+        # Count copies: a leaked handler added again has the same id as the first one.
+        counts = Counter(map(id, getattr(bpy.app.handlers, name)))
+        snapshot[f"handlers.{name}"] = frozenset(counts.items())
     return snapshot
 
 

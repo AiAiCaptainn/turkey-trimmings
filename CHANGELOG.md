@@ -24,3 +24,8 @@ All notable changes to this project are documented here. The format follows
   to fill the region, or for tiling strips, fitted across the strip and scaled evenly
   along it. Faces without UVs are unwrapped first. Sheet padding is respected, and the
   faces are assigned the trim sheet's material (optional).
+- Asset library support: **Mark as trim asset** marks the material as an asset with a
+  preview, a description, a `trim sheet` tag and one tag per zone, plus a summary in the
+  asset metadata. Tags and summary are kept up to date on every save (user-added tags are
+  never touched). The Trim Sheet panel can set the asset's preferred import method and
+  warns about absolute texture paths. See docs/asset-library.md.

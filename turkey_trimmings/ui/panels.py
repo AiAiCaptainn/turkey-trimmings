@@ -5,6 +5,7 @@
 
 import bpy
 
+from ..core.asset_summary import SUMMARY_KEY, is_relative_path, split_list
 from ..core.regions import pixel_rect, rect_problems
 from ..props import DATA_VERSION
 from ..props.access import (
@@ -125,6 +126,43 @@ def _draw_regions(layout, sheet) -> None:
         _draw_region_details(body.column(), sheet, sheet.regions[sheet.active_region_index])
 
 
+def _draw_asset(layout, material) -> None:
+    header, body = layout.panel("TURKEY_asset", default_closed=True)
+    asset_data = material.asset_data
+    header.label(text="Asset" if asset_data is None else "Asset (marked)")
+    if body is None:
+        return
+
+    if asset_data is None:
+        body.operator("turkey.mark_trim_asset", icon="ASSET_MANAGER")
+        body.label(text="Save the file inside an asset library folder", icon="INFO")
+        return
+
+    summary = asset_data.get(SUMMARY_KEY)
+    tags = split_list(str(summary.get("tags", ""))) if summary is not None else []
+    tag_col = body.column(align=True)
+    if tags:
+        tag_col.label(text="Tags added by Turkey Trimmings:", icon="BOOKMARKS")
+        for tag in tags:
+            tag_col.label(text=tag, icon="DOT")
+    else:
+        tag_col.label(text="Tags: not synced yet", icon="BOOKMARKS")
+    row = body.row(heading="Import method")
+    row.prop(asset_data, "use_preferred_import_method", text="")
+    sub = row.row()
+    sub.active = asset_data.use_preferred_import_method
+    sub.prop(asset_data, "preferred_import_method", text="")
+    body.operator("turkey.sync_trim_assets", icon="FILE_REFRESH")
+    body.label(text="Also updated automatically on save")
+
+    image = material.turkey_trim.image
+    if image is not None and not is_relative_path(image.filepath, image.packed_file is not None):
+        col = body.column(align=True)
+        col.alert = True
+        col.label(text="Texture path is absolute", icon="ERROR")
+        col.label(text="File > External Data > Make Paths Relative")
+
+
 def draw_trim_sheet(layout, context) -> None:
     layout.use_property_split = True
     layout.use_property_decorate = False
@@ -151,6 +189,7 @@ def draw_trim_sheet(layout, context) -> None:
     _draw_sheet_settings(col, sheet)
     _draw_zones(col, sheet)
     _draw_regions(col, sheet)
+    _draw_asset(col, material)
     col.separator()
     col.operator("turkey.clear_sheet", icon="TRASH")
 

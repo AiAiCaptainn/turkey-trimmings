@@ -6,11 +6,11 @@
 This module only registers the subpackages. Keep logic out of it.
 """
 
-from . import draw, ops, props, tools, ui
+from . import assets, draw, ops, props, tools, ui
 
 # Registration order matters: properties first (others may reference them),
 # drawing last. Unregistration runs in reverse.
-_modules = (props, ops, ui, tools, draw)
+_modules = (props, assets, ops, ui, tools, draw)
 
 
 def register() -> None:

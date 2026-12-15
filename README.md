@@ -14,6 +14,10 @@ A Blender extension for working with trim sheets.
 - **UV editor overlay** for authoring and picking regions.
 - **Asset Browser integration**: trim materials carry searchable metadata.
 
+## Guides
+
+- [Setting up a trim sheet asset library](docs/asset-library.md)
+
 ## Requirements
 
 Blender 5.3 or newer.
