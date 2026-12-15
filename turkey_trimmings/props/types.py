@@ -176,6 +176,12 @@ class TurkeyTrimSheet(bpy.types.PropertyGroup):
         default=1,
         min=1,
     )
+    new_region_zone_uid: IntProperty(
+        name="New regions go in",
+        description="Zone that new regions are added to. 0 means no zone",
+        default=0,
+        min=0,
+    )
     active_zone_index: IntProperty(name="Active zone", default=0, min=0)
     active_region_index: IntProperty(
         name="Active region", default=0, min=0, update=on_change
@@ -184,7 +190,13 @@ class TurkeyTrimSheet(bpy.types.PropertyGroup):
 
 # Fields written explicitly on creation, so a future change of default never alters
 # existing data (unset properties read back as the current code's default).
-SHEET_STORED_FIELDS = ("data_version", "is_trim_sheet", "physical_size", "padding_px")
+SHEET_STORED_FIELDS = (
+    "data_version",
+    "is_trim_sheet",
+    "physical_size",
+    "padding_px",
+    "new_region_zone_uid",
+)
 ZONE_STORED_FIELDS = ("uid", "name", "color", "show")
 REGION_STORED_FIELDS = (
     "uid",

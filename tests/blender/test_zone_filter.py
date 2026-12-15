@@ -24,12 +24,10 @@ class ZoneFilterTestCase(SheetTestCase):
             bpy.ops.turkey.add_zone()
             self.sheet.zones[-1].name = name
         for name, zone in (("Iron panel", 0), ("Alu strip", 1), ("Loose", None)):
-            self.sheet.active_zone_index = zone if zone is not None else 0
+            uid = self.sheet.zones[zone].uid if zone is not None else 0
+            self.sheet.new_region_zone_uid = uid
             bpy.ops.turkey.add_region()
-            region = self.sheet.regions[-1]
-            region.name = name
-            if zone is None:
-                region.zone_uid = 0
+            self.sheet.regions[-1].name = name
         self.sheet.regions[0].uv_min, self.sheet.regions[0].uv_max = (0.0, 0.0), (0.5, 0.5)
         self.sheet.regions[1].uv_min, self.sheet.regions[1].uv_max = (0.5, 0.0), (1.0, 1.0)
         self.sheet.regions[2].uv_min, self.sheet.regions[2].uv_max = (0.0, 0.5), (0.5, 1.0)

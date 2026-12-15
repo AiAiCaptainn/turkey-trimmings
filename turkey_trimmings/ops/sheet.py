@@ -136,6 +136,8 @@ class TURKEY_OT_remove_zone(bpy.types.Operator):
         for region in sheet.regions:
             if region.zone_uid == uid:
                 region.zone_uid = 0
+        if sheet.new_region_zone_uid == uid:
+            sheet.new_region_zone_uid = 0
         sheet.zones.remove(index)
         sheet.active_zone_index = max(0, min(index, len(sheet.zones) - 1))
         tag_image_editors(context)
@@ -145,7 +147,9 @@ class TURKEY_OT_remove_zone(bpy.types.Operator):
 class TURKEY_OT_add_region(bpy.types.Operator):
     bl_idname = "turkey.add_region"
     bl_label = "Add region"
-    bl_description = "Add a region to the trim sheet, in the active zone"
+    bl_description = (
+        "Add a region to the trim sheet, in the zone chosen under \"New regions\""
+    )
     bl_options = {"REGISTER", "UNDO"}
 
     @classmethod
@@ -159,13 +163,14 @@ class TURKEY_OT_add_region(bpy.types.Operator):
 
 
 def add_region(sheet):
-    """Add a region in the active zone, with every field stored, and make it active."""
+    """Add a region in the sheet's zone for new regions, with every field stored, and
+    make it active."""
     count = len(sheet.regions)
     region = sheet.regions.add()
     region.uid = allocate_uid(sheet)
     region.name = f"Region {count + 1}"
-    if sheet.active_zone_index < len(sheet.zones):
-        region.zone_uid = sheet.zones[sheet.active_zone_index].uid
+    if zone_by_uid(sheet, sheet.new_region_zone_uid) is not None:
+        region.zone_uid = sheet.new_region_zone_uid
     store_fields(region, REGION_STORED_FIELDS)
     sheet.active_region_index = count
     return region
@@ -225,16 +230,29 @@ class TURKEY_OT_remove_region(bpy.types.Operator):
 # Blender doesn't keep its own reference to dynamic enum item strings, so they must
 # stay alive here or the menu can show garbage.
 _zone_items_cache: list[tuple[str, str, str]] = []
+_new_zone_items_cache: list[tuple[str, str, str]] = []
 
 
-def _zone_items(self, context):
-    _zone_items_cache.clear()
-    _zone_items_cache.append(("0", "No zone", "The region belongs to no zone"))
+def _fill_zone_items(cache, context, none_text: str, zone_text: str):
+    cache.clear()
+    cache.append(("0", "No zone", none_text))
     sheet = active_sheet(context) if context is not None else None
     if sheet is not None:
         for zone in sheet.zones:
-            _zone_items_cache.append((str(zone.uid), zone.name, f"Move the region to {zone.name}"))
-    return _zone_items_cache
+            cache.append((str(zone.uid), zone.name, zone_text.format(zone.name)))
+    return cache
+
+
+def _zone_items(self, context):
+    return _fill_zone_items(
+        _zone_items_cache, context, "The region belongs to no zone", "Move the region to {}"
+    )
+
+
+def _new_zone_items(self, context):
+    return _fill_zone_items(
+        _new_zone_items_cache, context, "New regions get no zone", "New regions go in {}"
+    )
 
 
 class TURKEY_OT_set_region_zone(bpy.types.Operator):
@@ -262,6 +280,28 @@ class TURKEY_OT_set_region_zone(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class TURKEY_OT_set_new_region_zone(bpy.types.Operator):
+    bl_idname = "turkey.set_new_region_zone"
+    bl_label = "Zone for new regions"
+    bl_description = "Choose the zone that new regions are added to, or no zone"
+    bl_options = {"REGISTER", "UNDO"}
+
+    zone: EnumProperty(name="Zone", items=_new_zone_items)
+
+    @classmethod
+    def poll(cls, context):
+        return _editable_sheet(context) is not None
+
+    def execute(self, context):
+        sheet = active_sheet(context)
+        uid = int(self.zone)
+        if uid != 0 and zone_by_uid(sheet, uid) is None:
+            self.report({"ERROR"}, "That zone no longer exists")
+            return {"CANCELLED"}
+        sheet.new_region_zone_uid = uid
+        return {"FINISHED"}
+
+
 classes = (
     TURKEY_OT_create_sheet,
     TURKEY_OT_clear_sheet,
@@ -271,4 +311,5 @@ classes = (
     TURKEY_OT_duplicate_region,
     TURKEY_OT_remove_region,
     TURKEY_OT_set_region_zone,
+    TURKEY_OT_set_new_region_zone,
 )

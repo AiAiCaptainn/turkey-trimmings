@@ -30,6 +30,7 @@ material.
 | `zones` | Collection → `TurkeyTrimZone` | empty | Surface types on the sheet. Optional: a sheet of loose building details or decals can have none. |
 | `regions` | Collection → `TurkeyTrimRegion` | empty | The trims. |
 | `next_uid` | Int | `1` | Allocator for zone and region `uid`s. Only ever increases. |
+| `new_region_zone_uid` | Int | `0` | Zone `uid` that new regions are added to ("New regions" in the panel). `0` = no zone. Added within data version 1: files saved before it read `0`. |
 | `active_zone_index` | Int | `0` | UI list state. |
 | `active_region_index` | Int | `0` | UI list state. |
 

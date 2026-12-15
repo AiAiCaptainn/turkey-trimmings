@@ -109,13 +109,44 @@ class TestZonesAndRegions(SheetTestCase):
         bpy.ops.turkey.add_region()
         self.assertNotIn(sheet.regions[-1].uid, uids)
 
-    def test_new_region_joins_active_zone(self) -> None:
+    def test_new_region_has_no_zone_by_default(self) -> None:
         sheet = self.create_sheet()
         bpy.ops.turkey.add_zone()
         bpy.ops.turkey.add_zone()
         sheet.active_zone_index = 1
         bpy.ops.turkey.add_region()
-        self.assertEqual(sheet.regions[0].zone_uid, sheet.zones[1].uid)
+        self.assertEqual(sheet.regions[0].zone_uid, 0)
+
+    def test_new_region_joins_chosen_zone(self) -> None:
+        sheet = self.create_sheet()
+        bpy.ops.turkey.add_zone()
+        bpy.ops.turkey.add_zone()
+        target = sheet.zones[1].uid
+        self.assertEqual(bpy.ops.turkey.set_new_region_zone(zone=str(target)), {"FINISHED"})
+        bpy.ops.turkey.add_region()
+        self.assertEqual(sheet.regions[0].zone_uid, target)
+        bpy.ops.turkey.set_new_region_zone(zone="0")
+        bpy.ops.turkey.add_region()
+        self.assertEqual(sheet.regions[1].zone_uid, 0)
+
+    def test_removing_chosen_zone_resets_new_region_zone(self) -> None:
+        sheet = self.create_sheet()
+        bpy.ops.turkey.add_zone()
+        bpy.ops.turkey.add_zone()
+        sheet.new_region_zone_uid = sheet.zones[0].uid
+        sheet.active_zone_index = 1
+        bpy.ops.turkey.remove_zone()
+        self.assertEqual(sheet.new_region_zone_uid, sheet.zones[0].uid)
+        sheet.active_zone_index = 0
+        bpy.ops.turkey.remove_zone()
+        self.assertEqual(sheet.new_region_zone_uid, 0)
+
+    def test_files_without_the_setting_read_no_zone(self) -> None:
+        sheet = self.create_sheet()
+        sheet.property_unset("new_region_zone_uid")
+        bpy.ops.turkey.add_zone()
+        bpy.ops.turkey.add_region()
+        self.assertEqual(sheet.regions[0].zone_uid, 0)
 
     def test_new_region_without_zones_has_no_zone(self) -> None:
         sheet = self.create_sheet()
@@ -143,9 +174,10 @@ class TestZonesAndRegions(SheetTestCase):
     def test_removing_zone_clears_region_references(self) -> None:
         sheet = self.create_sheet()
         bpy.ops.turkey.add_zone()
-        bpy.ops.turkey.add_region()
         bpy.ops.turkey.add_zone()
-        bpy.ops.turkey.add_region()
+        for zone in sheet.zones:
+            sheet.new_region_zone_uid = zone.uid
+            bpy.ops.turkey.add_region()
         sheet.active_zone_index = 0
         bpy.ops.turkey.remove_zone()
         self.assertEqual(sheet.regions[0].zone_uid, 0)

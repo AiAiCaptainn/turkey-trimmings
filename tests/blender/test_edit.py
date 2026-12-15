@@ -67,9 +67,10 @@ class TestEditHelpers(SheetTestCase):
         self.ops_sheet = self.ext.ops.sheet
         self.core = self.ext.core.regions
 
-    def test_add_region_joins_active_zone_and_becomes_active(self) -> None:
+    def test_add_region_joins_new_region_zone_and_becomes_active(self) -> None:
         sheet = self.create_sheet()
         bpy.ops.turkey.add_zone()
+        sheet.new_region_zone_uid = sheet.zones[0].uid
         bpy.ops.turkey.add_region()
         region = self.ops_sheet.add_region(sheet)
         self.assertEqual(sheet.active_region_index, 1)
@@ -107,8 +108,12 @@ class TestDuplicateRegion(SheetTestCase):
     def test_copy_beside_with_same_settings(self) -> None:
         sheet = self.create_sheet()
         bpy.ops.turkey.add_zone()
+        bpy.ops.turkey.add_zone()
         bpy.ops.turkey.add_region()
         source = sheet.regions[0]
+        # The copy keeps the source's zone, not the zone chosen for new regions.
+        source.zone_uid = sheet.zones[1].uid
+        sheet.new_region_zone_uid = sheet.zones[0].uid
         source.name = "Panel"
         source.uv_min, source.uv_max = (0.25, 0.0), (0.5, 0.25)
         source.allow_rotate, source.allow_flip, source.hotspot = False, True, False

@@ -65,10 +65,16 @@ All notable changes to this project are documented here. The format follows
 - The UV editor's Trim tab has buttons to switch to the Apply Trim and Edit Trim Regions
   tools.
 - The Trim Sheet panel says which asset library the file is in, or how to set one up.
+- **New regions** zone choice (above the region list): the zone new regions are added to,
+  saved with the sheet. It defaults to no zone. Duplicated regions keep the original's
+  zone.
 
 ### Changed
 - The Apply Trim tool now ignores clicks that miss every region. Before, they reached
   the UV editor's own select, which deselected all faces.
+- New regions no longer join the zone highlighted in the zone list, which made it
+  impossible to add a region without a zone once a zone existed.
+- The region list shows "Tiles U", "Tiles V" and "No hotspot" as text instead of icons.
 - The overlay is now also drawn over any other image the material uses (for example the
   normal map), not only the sheet image.
 

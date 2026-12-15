@@ -44,9 +44,9 @@ class TURKEY_UL_regions(bpy.types.UIList):
         if zone is not None:
             row.label(text=zone.name)
         if item.tile_axis != "NONE":
-            row.label(text="", icon="ARROW_LEFTRIGHT" if item.tile_axis == "U" else "SORT_DESC")
+            row.label(text=f"Tiles {item.tile_axis}")
         if not item.hotspot:
-            row.label(text="", icon="HAND")
+            row.label(text="No hotspot")
 
 
 def _draw_sheet_settings(layout, sheet) -> None:
@@ -77,17 +77,20 @@ def _draw_zones(layout, sheet) -> None:
     col.operator("turkey.remove_zone", icon="REMOVE", text="")
 
 
-def _draw_region_details(layout, sheet, region) -> None:
-    layout.prop(region, "name")
-
-    zone = zone_by_uid(sheet, region.zone_uid)
+def _draw_zone_choice(layout, label_text: str, operator: str, zone) -> None:
     # Match the label column of use_property_split rows.
     split = layout.split(factor=0.4)
     label = split.row()
     label.alignment = "RIGHT"
-    label.label(text="Zone")
-    split.operator_menu_enum(
-        "turkey.set_region_zone", "zone", text=zone.name if zone else "No zone"
+    label.label(text=label_text)
+    split.operator_menu_enum(operator, "zone", text=zone.name if zone else "No zone")
+
+
+def _draw_region_details(layout, sheet, region) -> None:
+    layout.prop(region, "name")
+
+    _draw_zone_choice(
+        layout, "Zone", "turkey.set_region_zone", zone_by_uid(sheet, region.zone_uid)
     )
 
     rect = region_rect(region)
@@ -120,6 +123,13 @@ def _draw_regions(layout, sheet) -> None:
     header.label(text=f"Regions ({len(sheet.regions)})")
     if body is None:
         return
+    if sheet.zones:
+        _draw_zone_choice(
+            body,
+            "New regions",
+            "turkey.set_new_region_zone",
+            zone_by_uid(sheet, sheet.new_region_zone_uid),
+        )
     row = body.row()
     row.template_list(
         "TURKEY_UL_regions", "", sheet, "regions", sheet, "active_region_index", rows=5
