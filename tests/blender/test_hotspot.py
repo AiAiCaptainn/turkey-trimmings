@@ -226,3 +226,58 @@ class TestSplitAngle(SheetTestCase):
         for index in (0, 1):
             for actual, expected in zip(self.face_bounds(index), (0.25, 0.5, 0.5, 1.0), strict=True):
                 self.assertAlmostEqual(actual, expected, delta=EPS)
+
+
+class TestRepeatedFits(HotspotTestCase):
+    """Fitting again must use the mesh's real shape, not UVs stretched by the last fit."""
+
+    def add_region(self, name, lo, hi, allow_rotate=True):
+        bpy.ops.turkey.add_region()
+        region = self.sheet.regions[-1]
+        region.name, region.uv_min, region.uv_max = name, lo, hi
+        region.allow_rotate = allow_rotate
+        return len(self.sheet.regions) - 1
+
+    def long_side_on_v(self, face_index) -> bool:
+        """True when the face's edges along X (its long real side) run along V."""
+        bm = bmesh.from_edit_mesh(self.obj.data)
+        bm.faces.ensure_lookup_table()
+        uv = bm.loops.layers.uv.active
+        for loop in bm.faces[face_index].loops:
+            a, b = loop.vert.co, loop.link_loop_next.vert.co
+            if abs(a.y - b.y) < EPS:
+                du = abs(loop.link_loop_next[uv].uv.x - loop[uv].uv.x)
+                dv = abs(loop.link_loop_next[uv].uv.y - loop[uv].uv.y)
+                return dv > du
+        raise AssertionError("no edge along X")
+
+    def test_rotation_after_square_fit(self) -> None:
+        # A 1 m x 0.25 m face, squashed square by the first fit, then a tall region.
+        self.build([(0, 0, 1.0, 0.25)])
+        bpy.ops.turkey.apply_region(region_index=self.sheet.regions.find("Large"))
+        tall = self.add_region("Tall", (0.3, 0.2), (0.35, 0.4))
+        bpy.ops.turkey.apply_region(region_index=tall)
+        self.assertTrue(self.long_side_on_v(0))
+
+    def test_new_seed_after_hotspot_can_change_picks(self) -> None:
+        for region in self.sheet.regions:
+            region.hotspot = False
+        # Two different shapes, equally good for a 0.2 m square, rotation off.
+        self.add_region("A", (0.0, 0.0), (0.1, 0.125), allow_rotate=False)
+        self.add_region("B", (0.5, 0.5), (0.625, 0.6), allow_rotate=False)
+        self.build([(x * 3.0, 0, 0.2, 0.2) for x in range(8)])
+
+        def picks():
+            return ["A" if self.bounds(i)[0] < 0.25 else "B" for i in range(8)]
+
+        bpy.ops.turkey.hotspot(variation=0.1, seed=0)
+        first = picks()
+        later = []
+        for seed in range(1, 6):
+            bpy.ops.turkey.hotspot(variation=0.1, seed=seed)
+            later.append(picks())
+        self.assertTrue(any(p != first for p in later))
+        # And going back to the first seed gives the first result again.
+        bpy.ops.turkey.hotspot(variation=0.1, seed=0)
+        self.assertEqual(picks(), first)
+

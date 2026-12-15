@@ -5,11 +5,9 @@ import math
 import random
 import unittest
 
-from core.fit import aligned_size
 from core.hotspot import (
     Candidate,
     choose_region,
-    island_physical_size,
     match_cost,
     variation_tolerance,
 )
@@ -89,24 +87,7 @@ class TestChoose(unittest.TestCase):
         self.assertEqual(first, second)
 
 
-class TestPhysicalSize(unittest.TestCase):
-    def test_scale_from_areas(self) -> None:
-        # UVs 0.1 x 0.05 (area 0.005) for a 2 m x 1 m face (area 2): scale 20.
-        size = island_physical_size((0.1, 0.05), 0.005, 2.0)
-        self.assertAlmostEqual(size[0], 2.0)
-        self.assertAlmostEqual(size[1], 1.0)
-
-    def test_no_area(self) -> None:
-        self.assertIsNone(island_physical_size((0.1, 0.1), 0.0, 1.0))
-        self.assertIsNone(island_physical_size((0.1, 0.1), 0.01, 0.0))
-
-    def test_aligned_size_of_rotated_rect(self) -> None:
-        c, s = math.cos(0.3), math.sin(0.3)
-        pts = [(u * c - v * s, u * s + v * c) for u, v in ((0, 0), (4, 0), (4, 1), (0, 1))]
-        w, h = aligned_size(pts)
-        self.assertAlmostEqual(w, 4.0)
-        self.assertAlmostEqual(h, 1.0)
-
+class TestTolerance(unittest.TestCase):
     def test_variation_tolerance(self) -> None:
         self.assertAlmostEqual(variation_tolerance(0.0), 0.0)
         self.assertAlmostEqual(variation_tolerance(0.1), math.log(1.1))

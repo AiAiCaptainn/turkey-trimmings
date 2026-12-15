@@ -9,8 +9,8 @@ import bmesh
 import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 
-from ..core.fit import aligned_size, island_area
-from ..core.hotspot import Candidate, choose_region, island_physical_size, variation_tolerance
+from ..core.fit import island_shape
+from ..core.hotspot import Candidate, choose_region, variation_tolerance
 from ..core.regions import effective_tile_axis, rect_problems
 from ..props.access import (
     active_material,
@@ -24,13 +24,13 @@ from ..props.access import (
 from ..props.updates import tag_image_editors
 from .islands import (
     IslandOptions,
+    edge_lengths,
     fit_faces,
     island_uvs,
     material_slot_index,
     plural,
     poll_edit_sheet,
     prepare_islands,
-    world_area,
 )
 
 # Blender doesn't keep its own reference to dynamic enum item strings.
@@ -164,19 +164,14 @@ class TURKEY_OT_hotspot(IslandOptions, bpy.types.Operator):
         fitted = skipped = 0
         for number, island in enumerate(prepared.islands):
             faces = prepared.faces(island)
-            uvs = island_uvs(faces, prepared.uv_layer)
-            size = island_physical_size(
-                aligned_size([p for face in uvs for p in face]),
-                island_area(uvs),
-                world_area(faces, matrix),
-            )
-            if size is None:
+            size = island_shape(island_uvs(faces, prepared.uv_layer), edge_lengths(faces, matrix))
+            if size is None or size[0] * size[1] <= 0.0:
                 skipped += 1
                 continue
             # A separate generator per island keeps picks stable when others change.
             rng = random.Random(self.seed * 1_000_003 + number)
             index = choose_region(size, candidates, tolerance, rng)
-            fit_faces(prepared, island, sheet, sheet.regions[index], slot)
+            fit_faces(prepared, island, sheet, sheet.regions[index], slot, matrix)
             fitted += 1
 
         bmesh.update_edit_mesh(obj.data)

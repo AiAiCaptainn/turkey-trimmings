@@ -114,17 +114,6 @@ def island_uvs(island: list, uv_layer) -> list[list[tuple[float, float]]]:
     return [[tuple(loop[uv_layer].uv) for loop in face.loops] for face in island]
 
 
-def world_area(island: list, matrix) -> float:
-    """Surface area of the faces in world space (handles object scale)."""
-    total = 0.0
-    for face in island:
-        coords = [matrix @ v.co for v in face.verts]
-        origin = coords[0]
-        for i in range(1, len(coords) - 1):
-            total += (coords[i] - origin).cross(coords[i + 1] - origin).length / 2.0
-    return total
-
-
 def _unwrap_faces(mesh, face_indices: set[int]) -> None:
     """Unwrap just these faces with Blender's unwrapper, keeping the user's selection."""
     bm = bmesh.from_edit_mesh(mesh)
@@ -190,8 +179,27 @@ def material_slot_index(obj, material) -> int | None:
     return None
 
 
-def fit_faces(prepared: PreparedIslands, island: list[int], sheet, region, slot) -> None:
-    """Fit one island into a region, and assign the material slot if given."""
+def edge_lengths(faces: list, matrix) -> list[list[float]]:
+    """World-space length of each face's edge from loop i to loop i + 1, matching the
+    layout of ``island_uvs``. Fitting uses these for the island's real proportions."""
+    lengths = []
+    for face in faces:
+        coords = [matrix @ loop.vert.co for loop in face.loops]
+        count = len(coords)
+        lengths.append([(coords[(i + 1) % count] - coords[i]).length for i in range(count)])
+    return lengths
+
+
+def fit_faces(
+    prepared: PreparedIslands,
+    island: list[int],
+    sheet,
+    region,
+    slot,
+    matrix,
+) -> None:
+    """Fit one island into a region, and assign the material slot if given. ``matrix``
+    is the object's world matrix, so object scale counts towards real proportions."""
     size = image_size(sheet)
     tile_axis = effective_tile_axis(region_rect(region), region_tile_axis(region), size)
     pad_u = sheet.padding_px / size[0] if size[0] else 0.0
@@ -201,7 +209,13 @@ def fit_faces(prepared: PreparedIslands, island: list[int], sheet, region, slot)
     faces = prepared.faces(island)
     uv_layer = prepared.uv_layer
     fitted = fit_island(
-        island_uvs(faces, uv_layer), target, tile_axis, region.allow_rotate, region.allow_flip
+        island_uvs(faces, uv_layer),
+        target,
+        tile_axis,
+        region.allow_rotate,
+        region.allow_flip,
+        edge_lengths=edge_lengths(faces, matrix),
+        sheet_size=tuple(sheet.physical_size),
     )
     for face, uvs in zip(faces, fitted, strict=True):
         for loop, uv in zip(face.loops, uvs, strict=True):

@@ -3,9 +3,9 @@
 
 """Automatic hotspotting: choosing the best region for each island. Pure Python, no bpy.
 
-Sizes are physical (scene units). An island's size is measured along its aligned axes
-(see ``core.fit.aligned_size``); a region's size is its UV size times the sheet's
-physical size.
+Sizes are physical (scene units). An island's size is its real width and height along
+its straightened axes (see ``core.fit.island_shape``); a region's size is its UV size
+times the sheet's physical size.
 
 Cost of a region for an island, per orientation the region allows:
 
@@ -80,17 +80,3 @@ def choose_region(
     best = min(cost for cost, _index in costs)
     near = sorted(index for cost, index in costs if cost <= best + tolerance + 1e-12)
     return rng.choice(near)
-
-
-def island_physical_size(
-    aligned_uv_size: tuple[float, float], uv_area: float, world_area: float
-) -> tuple[float, float] | None:
-    """Physical size of an island from its UV layout and its real surface area.
-
-    The UV-to-world scale is ``sqrt(world_area / uv_area)``, which holds for any
-    unwrap that doesn't stretch much. None when the island has no area.
-    """
-    if uv_area <= MIN_SIZE or world_area <= MIN_SIZE:
-        return None
-    scale = math.sqrt(world_area / uv_area)
-    return (aligned_uv_size[0] * scale, aligned_uv_size[1] * scale)

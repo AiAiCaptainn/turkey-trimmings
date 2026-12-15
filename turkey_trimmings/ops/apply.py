@@ -42,7 +42,7 @@ def apply_region(
 
     slot = material_slot_index(obj, material) if assign_material else None
     for island in prepared.islands:
-        fit_faces(prepared, island, sheet, region, slot)
+        fit_faces(prepared, island, sheet, region, slot, obj.matrix_world)
 
     bmesh.update_edit_mesh(obj.data)
     tag_image_editors(context)

@@ -10,10 +10,12 @@ Steps (see docs/data-model.md, "Fitting into regions that don't tile"):
 1. Un-mirror the island if it is mirrored and the region doesn't allow flipping.
 2. Rotate it so its minimum-area bounding rectangle is axis-aligned (by at most 45°).
 3. Rotate a further 90° if allowed and that lines the island's long axis up with the
-   region's long axis (or with the tiling axis).
+   region's long axis (or with the tiling axis). "Long" means in real size: measured
+   from the mesh's edge lengths when given, so UVs stretched by an earlier fit don't
+   mislead it, and on the sheet's physical proportions.
 4. Map its bounds onto the region: stretched to fill on both axes for a non-tiling
-   region; for a tiling strip, fitted across the strip and scaled uniformly along it,
-   so UVs may run past the region's end and wrap.
+   region; for a tiling strip, fitted across the strip and scaled to the same real
+   scale along it, so UVs may run past the region's end and wrap.
 """
 
 import math
@@ -126,15 +128,6 @@ def alignment_angle(points: list[Vec2]) -> float:
     return best_angle
 
 
-def aligned_size(points: list[Vec2]) -> tuple[float, float]:
-    """Width and height of the points' minimum-area bounding rectangle, in the
-    orientation ``fit_island`` straightens them to (before any 90° turn)."""
-    if not points:
-        return (0.0, 0.0)
-    bounds = _bounds(_rotate_points(points, -alignment_angle(points)))
-    return (bounds.width, bounds.height)
-
-
 def _fold_angle(angle: float) -> float:
     """Reduce an angle modulo 90° into (-45°, 45°]."""
     quarter = math.pi / 2
@@ -146,12 +139,86 @@ def _fold_angle(angle: float) -> float:
     return folded
 
 
-def _wants_long_u(target: Rect, tile_axis: TileAxis) -> bool:
+EdgeLengths = list[list[float]]
+
+
+def axis_scales(island: Island, edge_lengths: EdgeLengths) -> tuple[float, float] | None:
+    """Real length per UV unit along U and along V: (scale_u, scale_v).
+
+    ``edge_lengths[f][i]`` is the 3D length of the edge from loop ``i`` to loop ``i + 1``
+    of face ``f``. Each edge says ``length² ≈ a·du² + b·dv²``; a least squares fit gives
+    ``a`` and ``b``. This recovers the island's true proportions even after its UVs
+    were stretched along U or V (for example by fitting it into an earlier region).
+    Falls back to one uniform scale when the edges can't tell the axes apart. None when
+    there is nothing to measure.
+    """
+    s_uu = s_uv = s_vv = r_u = r_v = 0.0
+    uv_sq = len_sq = 0.0
+    for face, lengths in zip(island, edge_lengths, strict=True):
+        count = len(face)
+        for i, length in enumerate(lengths):
+            (u0, v0), (u1, v1) = face[i], face[(i + 1) % count]
+            du2, dv2, l2 = (u1 - u0) ** 2, (v1 - v0) ** 2, length * length
+            s_uu += du2 * du2
+            s_uv += du2 * dv2
+            s_vv += dv2 * dv2
+            r_u += l2 * du2
+            r_v += l2 * dv2
+            uv_sq += du2 + dv2
+            len_sq += l2
+    if uv_sq <= EPSILON or len_sq <= 0.0:
+        return None
+    det = s_uu * s_vv - s_uv * s_uv
+    if det > 1e-12 * s_uu * s_vv:
+        a = (r_u * s_vv - r_v * s_uv) / det
+        b = (s_uu * r_v - s_uv * r_u) / det
+        if a > 0.0 and b > 0.0:
+            return math.sqrt(a), math.sqrt(b)
+    uniform = math.sqrt(len_sq / uv_sq)
+    return uniform, uniform
+
+
+def _straighten(island: Island, allow_flip: bool) -> list[Vec2]:
+    """Steps 1 and 2: un-mirror if needed, then rotate the bounding rectangle square."""
+    points = [p for face in island for p in face]
+    if is_mirrored(island) and not allow_flip:
+        points = [(-u, v) for u, v in points]
+    return _rotate_points(points, -alignment_angle(points))
+
+
+def _as_island(points: list[Vec2], like: Island) -> Island:
+    result: Island = []
+    index = 0
+    for face in like:
+        result.append(points[index : index + len(face)])
+        index += len(face)
+    return result
+
+
+def island_shape(
+    island: Island, edge_lengths: EdgeLengths | None
+) -> tuple[float, float] | None:
+    """Real width and height of the straightened island (before any 90° turn), from its
+    3D edge lengths. Without edge lengths, its UV size. None when it has no size."""
+    if not island or not any(island):
+        return None
+    points = _straighten(island, allow_flip=True)
+    bounds = _bounds(points)
+    if edge_lengths is None:
+        return (bounds.width, bounds.height)
+    scales = axis_scales(_as_island(points, island), edge_lengths)
+    if scales is None:
+        return None
+    return (bounds.width * scales[0], bounds.height * scales[1])
+
+
+def _wants_long_u(target: Rect, tile_axis: TileAxis, sheet_size: tuple[float, float]) -> bool:
     if tile_axis == TileAxis.U:
         return True
     if tile_axis == TileAxis.V:
         return False
-    return target.width >= target.height
+    # Compare real proportions: on a sheet that isn't square, UV proportions differ.
+    return target.width * sheet_size[0] >= target.height * sheet_size[1]
 
 
 def _map_axis(value: float, src_min: float, dst_min: float, scale: float) -> float:
@@ -164,30 +231,46 @@ def fit_island(
     tile_axis: TileAxis,
     allow_rotate: bool,
     allow_flip: bool,
+    *,
+    edge_lengths: EdgeLengths | None = None,
+    sheet_size: tuple[float, float] = (1.0, 1.0),
 ) -> Island:
-    """Fit an island into ``target`` (already inset by any padding)."""
-    sizes = [len(face) for face in island]
-    points = [p for face in island for p in face]
-    if not points:
+    """Fit an island into ``target`` (already inset by any padding).
+
+    ``edge_lengths`` (see ``axis_scales``) lets fitting use the island's real
+    proportions rather than its current UV shape. ``sheet_size`` is the sheet's
+    physical width and height, so a tiling strip keeps real proportions along its
+    length on any sheet.
+    """
+    if not any(island):
         return island
+    points = _straighten(island, allow_flip)
+    scales = None
+    if edge_lengths is not None:
+        scales = axis_scales(_as_island(points, island), edge_lengths)
+    scale_u, scale_v = scales or (1.0, 1.0)
 
-    if is_mirrored(island) and not allow_flip:
-        points = [(-u, v) for u, v in points]
-
-    points = _rotate_points(points, -alignment_angle(points))
     bounds = _bounds(points)
-    if allow_rotate and (bounds.width >= bounds.height) != _wants_long_u(target, tile_axis):
-        if abs(bounds.width - bounds.height) > EPSILON:
+    real_w, real_h = bounds.width * scale_u, bounds.height * scale_v
+    if allow_rotate and (real_w >= real_h) != _wants_long_u(target, tile_axis, sheet_size):
+        if abs(real_w - real_h) > EPSILON:
             points = [(-v, u) for u, v in points]
-            bounds = _bounds(points)
+            scale_u, scale_v = scale_v, scale_u
+    bounds = _bounds(points)
 
     w, h = bounds.width, bounds.height
+    sheet_w, sheet_h = sheet_size
     if tile_axis == TileAxis.V:
         su = target.width / w if w > EPSILON else 0.0
-        sv = su if w > EPSILON else (target.width / h if h > EPSILON else 0.0)
+        # Same real scale along the strip as across it.
+        sv = su * scale_v / scale_u * sheet_w / sheet_h if w > EPSILON else 0.0
+        if w <= EPSILON and h > EPSILON:
+            sv = target.width / h
     elif tile_axis == TileAxis.U:
         sv = target.height / h if h > EPSILON else 0.0
-        su = sv if h > EPSILON else (target.height / w if w > EPSILON else 0.0)
+        su = sv * scale_u / scale_v * sheet_h / sheet_w if h > EPSILON else 0.0
+        if h <= EPSILON and w > EPSILON:
+            su = target.height / w
     else:
         su = target.width / w if w > EPSILON else 0.0
         sv = target.height / h if h > EPSILON else 0.0
@@ -203,10 +286,4 @@ def fit_island(
         )
         for u, v in points
     ]
-
-    result: Island = []
-    index = 0
-    for size in sizes:
-        result.append(mapped[index : index + size])
-        index += size
-    return result
+    return _as_island(mapped, island)

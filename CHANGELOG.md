@@ -60,3 +60,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - The Apply Trim tool now ignores clicks that miss every region. Before, they reached
   the UV editor's own select, which deselected all faces.
+
+### Fixed
+- Island shape is now measured from the mesh's real edge lengths instead of its current
+  UVs. Before, an island already stretched by an earlier fit could be rotated the wrong
+  way (short side along the long side of the region), and changing the hotspot seed
+  had no effect after the first run.

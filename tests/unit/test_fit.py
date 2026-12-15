@@ -6,11 +6,13 @@ import unittest
 
 from core.fit import (
     alignment_angle,
+    axis_scales,
     convex_hull,
     fit_island,
     inset_rect,
     is_mirrored,
     island_area,
+    island_shape,
     region_at,
 )
 from core.regions import Rect, TileAxis
@@ -181,3 +183,89 @@ class TestFitTiling(RectAssertions):
         self.assertAlmostEqual(b.v_max, STRIP_U.v_max)
         self.assertAlmostEqual(b.width, 5 * STRIP_U.height)
         self.assertAlmostEqual(b.u_min, STRIP_U.u_min)
+
+
+def lengths_for(island, scale_u=1.0, scale_v=1.0):
+    """3D edge lengths of an island whose real shape is its UVs scaled per axis."""
+    result = []
+    for face in island:
+        count = len(face)
+        result.append(
+            [
+                math.hypot(
+                    (face[(i + 1) % count][0] - face[i][0]) * scale_u,
+                    (face[(i + 1) % count][1] - face[i][1]) * scale_v,
+                )
+                for i in range(count)
+            ]
+        )
+    return result
+
+
+class TestRealProportions(RectAssertions):
+    def test_axis_scales_recovered(self) -> None:
+        island = strip(3)
+        su, sv = axis_scales(island, lengths_for(island, 2.0, 0.5))
+        self.assertAlmostEqual(su, 2.0)
+        self.assertAlmostEqual(sv, 0.5)
+
+    def test_axis_scales_with_triangles(self) -> None:
+        island = [[(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 1), (0, 1)]]
+        su, sv = axis_scales(island, lengths_for(island, 3.0, 1.0))
+        self.assertAlmostEqual(su, 3.0)
+        self.assertAlmostEqual(sv, 1.0)
+
+    def test_axis_scales_degenerate(self) -> None:
+        point = [[(0.5, 0.5), (0.5, 0.5), (0.5, 0.5)]]
+        self.assertIsNone(axis_scales(point, [[1.0, 1.0, 1.0]]))
+        line = [[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]]
+        self.assertEqual(axis_scales(line, [[2.0, 2.0, 4.0]]), (2.0, 2.0))
+
+    def test_shape_of_stretched_uvs(self) -> None:
+        # A 4 m x 1 m panel whose UVs were squashed into a square by an earlier fit.
+        island = [quad(0.0, 0.0, 0.5, 0.5)]
+        w, h = island_shape(island, lengths_for(island, 8.0, 2.0))
+        self.assertAlmostEqual(w, 4.0)
+        self.assertAlmostEqual(h, 1.0)
+
+    def test_shape_without_lengths_is_uv_size(self) -> None:
+        self.assertEqual(island_shape([quad(0, 0, 2, 1)], None), (2.0, 1.0))
+        self.assertIsNone(island_shape([], None))
+
+    def test_rotation_follows_real_shape_not_uvs(self) -> None:
+        # UVs are tall (0.2 x 0.8), but the face is really 4 m wide and 1 m tall.
+        island = [quad(0.0, 0.0, 0.2, 0.8)]
+        lengths = lengths_for(island, 20.0, 1.25)
+        fitted = fit_island(island, WIDE, TileAxis.NONE, True, False, edge_lengths=lengths)
+        self.assertRectAlmostEqual(bounds(fitted), WIDE)
+        # The long real side (first edge, along U) must lie along the region's width.
+        (u0, v0), (u1, v1) = fitted[0][0], fitted[0][1]
+        self.assertAlmostEqual(abs(u1 - u0), WIDE.width)
+        self.assertAlmostEqual(v1, v0)
+
+    def test_non_square_sheet_proportions(self) -> None:
+        # Region is tall in UV (0.2 x 0.4) but the sheet is 4 m x 1 m, so it is really
+        # 0.8 m wide and 0.4 m tall: a wide face must not be turned to stand up.
+        region = Rect(0.0, 0.0, 0.2, 0.4)
+        island = [quad(0.0, 0.0, 2.0, 1.0)]
+        fitted = fit_island(
+            island, region, TileAxis.NONE, True, False, sheet_size=(4.0, 1.0)
+        )
+        (u0, v0), (u1, v1) = fitted[0][0], fitted[0][1]
+        self.assertAlmostEqual(abs(u1 - u0), region.width)
+        self.assertAlmostEqual(v1, v0)
+
+    def test_strip_scale_uses_real_length(self) -> None:
+        # A 0.1 m x 1 m plank whose UVs were stretched into a square.
+        island = [quad(0.0, 0.0, 1.0, 1.0)]
+        lengths = lengths_for(island, 0.1, 1.0)
+        fitted = fit_island(island, STRIP_V, TileAxis.V, True, False, edge_lengths=lengths)
+        b = bounds(fitted)
+        self.assertAlmostEqual(b.width, STRIP_V.width)
+        self.assertAlmostEqual(b.height, 10 * STRIP_V.width)
+
+    def test_strip_on_non_square_sheet(self) -> None:
+        # On a 2 m x 1 m sheet, one V unit is half as long as one U unit.
+        fitted = fit_island(strip(10), STRIP_V, TileAxis.V, True, False, sheet_size=(2.0, 1.0))
+        self.assertAlmostEqual(bounds(fitted).height, 10 * STRIP_V.width * 2)
+
