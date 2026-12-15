@@ -5,7 +5,7 @@
 
 import bpy
 
-from . import panels
+from . import keymaps, panels
 
 # Classes to register, in order. Unregistration runs in reverse.
 classes: tuple[type, ...] = (*panels.classes,)
@@ -17,9 +17,11 @@ def register() -> None:
     _register_classes()
     for menu, draw in panels.menu_entries:
         getattr(bpy.types, menu).append(draw)
+    keymaps.register()
 
 
 def unregister() -> None:
+    keymaps.unregister()
     for menu, draw in reversed(panels.menu_entries):
         getattr(bpy.types, menu).remove(draw)
     _unregister_classes()

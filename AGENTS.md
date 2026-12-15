@@ -99,7 +99,10 @@ The layout can change as the project grows, but keep these separations:
 - Enabling, disabling and re-enabling the extension in one session must work without
   errors. A test should cover this (see §7).
 - **Don't touch `bpy.context` or `bpy.data` at import time or in `register()`.** Use
-  `bpy.app.timers` or a `load_post` handler for deferred setup.
+  `bpy.app.timers` or a `load_post` handler for deferred setup. The one exception is
+  `bpy.context.window_manager.keyconfigs.addon`, which is the only way to add default
+  shortcuts. Keep those in `ui/keymaps.py`, store each keymap item, and remove them in
+  `unregister()`.
 - Store draw handler handles at module level and remove them in `unregister()`.
 - Mark `bpy.app.handlers` callbacks with `@bpy.app.handlers.persistent` only if they really
   need to survive file loads.

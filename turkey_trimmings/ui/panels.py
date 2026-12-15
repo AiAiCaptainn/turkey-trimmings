@@ -239,6 +239,37 @@ class TURKEY_PT_image_overlay(bpy.types.Panel):
         col.prop(settings, "fill_opacity", slider=True)
 
 
+class TURKEY_PT_view3d_trim(bpy.types.Panel):
+    """Applying trims from the 3D Viewport sidebar, in Mesh Edit Mode."""
+
+    bl_label = "Trim Sheet"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Trim"
+    bl_context = "mesh_edit"
+
+    def draw(self, context):
+        layout = self.layout
+        material = active_material(context)
+        if material is None:
+            layout.label(text="No active material", icon="INFO")
+            return
+        sheet = material.turkey_trim
+        layout.label(text=material.name, icon="MATERIAL")
+        if not sheet.is_trim_sheet:
+            layout.operator("turkey.create_sheet", icon="ADD")
+            return
+
+        col = layout.column(align=True)
+        col.scale_y = 1.4
+        col.operator("turkey.pick_region", icon="EYEDROPPER")
+        col = layout.column(align=True)
+        if sheet.active_region_index < len(sheet.regions):
+            name = sheet.regions[sheet.active_region_index].name
+            col.operator("turkey.apply_region", text=f'Apply "{name}"', icon="UV")
+        col.operator("turkey.hotspot", icon="AUTO")
+
+
 def draw_uv_menu(self, context) -> None:
     """Entries appended to the UV menus of the 3D Viewport and UV editor."""
     layout = self.layout
@@ -247,9 +278,15 @@ def draw_uv_menu(self, context) -> None:
     layout.operator("turkey.apply_region", text="Apply active trim", icon="UV")
 
 
+def draw_view3d_uv_menu(self, context) -> None:
+    """The 3D Viewport's UV menu also gets the trim picker."""
+    draw_uv_menu(self, context)
+    self.layout.operator("turkey.pick_region", text="Pick trim region...", icon="EYEDROPPER")
+
+
 # (menu class name, draw function) pairs appended on register.
 menu_entries = (
-    ("VIEW3D_MT_uv_map", draw_uv_menu),
+    ("VIEW3D_MT_uv_map", draw_view3d_uv_menu),
     ("IMAGE_MT_uvs", draw_uv_menu),
 )
 
@@ -260,4 +297,5 @@ classes = (
     TURKEY_PT_material_trim_sheet,
     TURKEY_PT_uv_trim_sheet,
     TURKEY_PT_image_overlay,
+    TURKEY_PT_view3d_trim,
 )

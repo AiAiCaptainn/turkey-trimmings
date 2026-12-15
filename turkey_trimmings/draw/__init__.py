@@ -8,7 +8,7 @@ Every handler added here is stored in _handlers and removed in unregister().
 
 import bpy
 
-from . import overlay
+from . import overlay, picker
 from .settings import TurkeyOverlaySettings
 
 # (space type, handle, region type) for each installed draw handler.
@@ -24,12 +24,18 @@ def register() -> None:
         overlay.draw_callback, (), "WINDOW", "POST_PIXEL"
     )
     _handlers.append((bpy.types.SpaceImageEditor, handle, "WINDOW"))
+    # Always installed; it draws nothing unless the trim picker is open.
+    handle = bpy.types.SpaceView3D.draw_handler_add(
+        picker.draw_callback, (), "WINDOW", "POST_PIXEL"
+    )
+    _handlers.append((bpy.types.SpaceView3D, handle, "WINDOW"))
 
 
 def unregister() -> None:
     while _handlers:
         space, handle, region_type = _handlers.pop()
         space.draw_handler_remove(handle, region_type)
+    picker.close_picker()
     overlay.clear_cache()
     del bpy.types.WindowManager.turkey_overlay
     bpy.utils.unregister_class(TurkeyOverlaySettings)

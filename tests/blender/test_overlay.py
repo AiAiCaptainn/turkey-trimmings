@@ -24,11 +24,15 @@ def _wm(show_regions=True):
 
 
 class TestHandlerLifecycle(SheetTestCase):
-    def test_one_image_editor_handler_while_registered(self) -> None:
-        self.assertEqual(len(self.ext.draw._handlers), 1)
-        space, _handle, region_type = self.ext.draw._handlers[0]
-        self.assertIs(space, bpy.types.SpaceImageEditor)
-        self.assertEqual(region_type, "WINDOW")
+    def test_image_editor_and_viewport_handlers_while_registered(self) -> None:
+        spaces = [(space, region) for space, _handle, region in self.ext.draw._handlers]
+        self.assertEqual(
+            spaces,
+            [(bpy.types.SpaceImageEditor, "WINDOW"), (bpy.types.SpaceView3D, "WINDOW")],
+        )
+        self.ext.unregister()
+        self.assertEqual(self.ext.draw._handlers, [])
+        self.ext.register()
 
     def test_overlay_settings_on_window_manager(self) -> None:
         settings = bpy.context.window_manager.turkey_overlay

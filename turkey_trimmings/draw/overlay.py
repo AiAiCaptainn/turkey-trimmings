@@ -187,13 +187,24 @@ def draw_callback() -> None:
     settings = context.window_manager.turkey_overlay
     region = context.region
     shapes = region_shapes(sheet)
-    batches = _batches(shapes, settings.fill_opacity)
 
     # UV space -> region pixels: view2d maps the 0-1 UV square onto the image.
     v2d = region.view2d
     ox, oy = v2d.view_to_region(0.0, 0.0, clip=False)
     ux, uy = v2d.view_to_region(1.0, 1.0, clip=False)
-    scale_u, scale_v = ux - ox, uy - oy
+    ui_scale = context.preferences.system.ui_scale
+    to_px = draw_regions(shapes, settings, (ox, oy, ux - ox, uy - oy), region, ui_scale)
+
+    active = sheet.active_region_index
+    if 0 <= active < len(shapes) and edit_tool_active(context):
+        _draw_handles(shapes[active].rect, to_px, ui_scale)
+
+
+def draw_regions(shapes: list[RegionShape], settings, transform, region, ui_scale: float):
+    """Draw region fills, outlines and labels. ``transform`` is (offset x, offset y,
+    pixels per U, pixels per V). Returns the UV-to-pixel function it used."""
+    ox, oy, scale_u, scale_v = transform
+    batches = _batches(shapes, settings.fill_opacity)
     viewport = (region.width, region.height)
 
     gpu.state.blend_set("ALPHA")
@@ -220,9 +231,6 @@ def draw_callback() -> None:
     def to_px(u, v):
         return (ox + u * scale_u, oy + v * scale_v)
 
-    ui_scale = context.preferences.system.ui_scale
     if settings.show_labels:
         _draw_labels(shapes, to_px, ui_scale)
-    active = sheet.active_region_index
-    if 0 <= active < len(shapes) and edit_tool_active(context):
-        _draw_handles(shapes[active].rect, to_px, ui_scale)
+    return to_px

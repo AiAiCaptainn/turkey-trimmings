@@ -44,3 +44,10 @@ All notable changes to this project are documented here. The format follows
   a region to make it active, and press X or Delete to remove it. Edges snap to whole
   sheet pixels, to other regions' edges and to the sheet border; hold Ctrl to snap to a
   coarser grid (16 px by default). Esc or right click cancels a drag.
+- 3D viewport trim picker (**Pick trim region**): in Mesh Edit Mode, press Alt+T, use
+  the 3D Viewport's UV menu or the button in the sidebar's Trim tab, and the trim sheet
+  is shown over the view. The region under the pointer is highlighted and named in the
+  header. Click it to fit the selected faces into it, scroll to zoom, and press Esc,
+  right click or click outside the sheet to cancel. The shortcut can be changed in
+  Preferences → Keymap. The Trim tab also has buttons to apply the active region and to
+  hotspot.
