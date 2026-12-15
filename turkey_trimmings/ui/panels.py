@@ -104,6 +104,9 @@ def _draw_region_details(layout, sheet, region) -> None:
         row.alert = True
         row.label(text=problem, icon="ERROR")
 
+    layout.separator()
+    layout.operator("turkey.apply_region", icon="UV")
+
 
 def _draw_regions(layout, sheet) -> None:
     header, body = layout.panel("TURKEY_regions", default_closed=False)
