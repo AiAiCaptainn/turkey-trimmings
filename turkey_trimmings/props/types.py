@@ -56,6 +56,13 @@ class TurkeyTrimZone(bpy.types.PropertyGroup):
         default=(0.9, 0.5, 0.2, 1.0),
         update=on_change,
     )
+    show: BoolProperty(
+        name="Show",
+        description="Show this zone's regions on the overlay and in the 3D Viewport picker. "
+        "Hotspotting skips hidden zones by default",
+        default=True,
+        update=on_change,
+    )
 
 
 class TurkeyTrimRegion(bpy.types.PropertyGroup):
@@ -178,7 +185,7 @@ class TurkeyTrimSheet(bpy.types.PropertyGroup):
 # Fields written explicitly on creation, so a future change of default never alters
 # existing data (unset properties read back as the current code's default).
 SHEET_STORED_FIELDS = ("data_version", "is_trim_sheet", "physical_size", "padding_px")
-ZONE_STORED_FIELDS = ("uid", "name", "color")
+ZONE_STORED_FIELDS = ("uid", "name", "color", "show")
 REGION_STORED_FIELDS = (
     "uid",
     "name",

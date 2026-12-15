@@ -44,6 +44,7 @@ display: they don't change which material the faces use.
 | `uid` | Int | `0` | Stable id, from `next_uid`. Regions refer to zones by this, not by name or index, so renaming and reordering are safe. |
 | `name` | String | `"Zone"` | Display name. Also used as an asset tag. |
 | `color` | Float[4], COLOR_GAMMA | per zone | Overlay colour for this zone's regions. |
+| `show` | Bool | `True` | Zone filter. When off, this zone's regions are not drawn or clickable in the UV editor overlay and the 3D viewport picker, and hotspotting skips them by default. Regions without a zone are always shown. Added within data version 1: files saved before it read the default, so all their zones are shown. |
 
 ## `TurkeyTrimRegion`
 

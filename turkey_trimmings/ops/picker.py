@@ -11,7 +11,7 @@ from bpy.props import IntProperty
 from ..core.fit import region_at
 from ..core.picker import fit_sheet, uv_at, zoom_about
 from ..draw import picker as picker_draw
-from ..props.access import active_sheet, image_size, region_rect
+from ..props.access import active_sheet, image_size, shown_regions
 from .apply import apply_region
 from .islands import IslandOptions, poll_edit_sheet
 
@@ -90,7 +90,9 @@ class TURKEY_OT_pick_region(IslandOptions, bpy.types.Operator):
         uv = uv_at(self._sheet_rect, *self._mouse(context, event))
         hover = None
         if uv is not None:
-            hover = region_at([region_rect(r) for r in sheet.regions], *uv)
+            indices, rects = shown_regions(sheet)
+            hit = region_at(rects, *uv)
+            hover = None if hit is None else indices[hit]
         self._hover = hover
         picker_draw.update(self._sheet_rect, hover)
         text = None

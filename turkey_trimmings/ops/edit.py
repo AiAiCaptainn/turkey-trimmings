@@ -18,7 +18,15 @@ from ..core.edit import (
 )
 from ..core.regions import UV_EPSILON, Rect, pixel_rect
 from ..draw.overlay import visible_sheet
-from ..props.access import active_material, active_sheet, image_size, is_editable, region_rect
+from ..props.access import (
+    active_material,
+    active_sheet,
+    image_size,
+    is_editable,
+    region_rect,
+    shown_regions,
+    zone_by_uid,
+)
 from ..props.updates import tag_image_editors
 from .sheet import add_region
 
@@ -123,17 +131,21 @@ class TURKEY_OT_drag_region(bpy.types.Operator):
         sheet = edit_sheet(context)
         transform = view_transform(context.region)
         x, y = event.mouse_region_x, event.mouse_region_y
-        rects_px = [rect_to_pixels(region_rect(r), transform) for r in sheet.regions]
+        # Only shown regions can be grabbed. Hit test in their own list, then map back.
+        indices, rects = shown_regions(sheet)
+        rects_px = [rect_to_pixels(rect, transform) for rect in rects]
         active = sheet.active_region_index
-        if not 0 <= active < len(sheet.regions):
-            active = None
+        active = indices.index(active) if active in indices else None
         tolerance = HANDLE_TOLERANCE_PX * context.preferences.system.ui_scale
         hit = None if self.new_region else hit_test(rects_px, active, x, y, tolerance)
+        if hit is not None:
+            hit = Hit(hit.kind, indices[hit.index], hit.sides)
 
         self._start_px = (x, y)
         self._start_uv = tuple(context.region.view2d.region_to_view(x, y))
         self._previous_active = sheet.active_region_index
         self._dragging = False
+        self._unhidden_zone = None
         self._setup(hit, sheet)
         if hit is not None:
             sheet.active_region_index = hit.index
@@ -174,11 +186,14 @@ class TURKEY_OT_drag_region(bpy.types.Operator):
         u, v = context.region.view2d.region_to_view(x, y)
         du, dv = u - self._start_uv[0], v - self._start_uv[1]
         transform = view_transform(context.region)
+        indices, rects = shown_regions(sheet)
+        # Snap to the other shown regions only; hidden ones can't be seen.
+        targets = [rect for index, rect in zip(indices, rects, strict=True) if index != self._index]
         snap = drag_snapping(
             image_size(sheet),
             self.grid_px if event.ctrl else 1,
-            [region_rect(r) for r in sheet.regions],
-            self._index,
+            targets,
+            None,
             self.snap_to_edges,
             (abs(transform[2]), abs(transform[3])),
             EDGE_SNAP_PX * context.preferences.system.ui_scale,
@@ -197,8 +212,13 @@ class TURKEY_OT_drag_region(bpy.types.Operator):
     def _start_drag(self, context, sheet) -> None:
         self._dragging = True
         if self._mode == CREATE:
-            add_region(sheet)
+            region = add_region(sheet)
             self._index = len(sheet.regions) - 1
+            zone = zone_by_uid(sheet, region.zone_uid)
+            if zone is not None and not zone.show:
+                # A new region in a hidden zone would vanish as it is drawn.
+                zone.show = True
+                self._unhidden_zone = zone.uid
             cursor = _CURSORS[CREATE]
         elif self._mode == MOVE:
             cursor = _CURSORS[MOVE]
@@ -232,6 +252,9 @@ class TURKEY_OT_drag_region(bpy.types.Operator):
         if self._mode == CREATE:
             if self._index is not None:
                 sheet.regions.remove(self._index)
+            zone = zone_by_uid(sheet, self._unhidden_zone or 0)
+            if zone is not None:
+                zone.show = False
         else:
             set_region_rect(sheet.regions[self._index], self._original)
         sheet.active_region_index = self._previous_active

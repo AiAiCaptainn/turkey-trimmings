@@ -57,6 +57,26 @@ def zone_by_uid(sheet: TurkeyTrimSheet, uid: int) -> TurkeyTrimZone | None:
     return None
 
 
+def region_shown(sheet: TurkeyTrimSheet, region: TurkeyTrimRegion) -> bool:
+    """False when the region's zone is hidden. Regions without a zone are always shown."""
+    zone = zone_by_uid(sheet, region.zone_uid)
+    return zone is None or zone.show
+
+
+def shown_regions(sheet: TurkeyTrimSheet) -> tuple[list[int], list[Rect]]:
+    """Indices and rects of the regions that can be seen and clicked."""
+    indices, rects = [], []
+    for index, region in enumerate(sheet.regions):
+        if region_shown(sheet, region):
+            indices.append(index)
+            rects.append(region_rect(region))
+    return indices, rects
+
+
+def hidden_zone_uids(sheet: TurkeyTrimSheet) -> set[int]:
+    return {zone.uid for zone in sheet.zones if not zone.show}
+
+
 def image_size(sheet: TurkeyTrimSheet) -> tuple[int, int]:
     """The sheet's pixel grid. (0, 0) when there is no image or its file is missing."""
     image = sheet.image

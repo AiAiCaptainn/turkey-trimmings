@@ -74,6 +74,7 @@ def region_shapes(sheet) -> list[RegionShape]:
                 label=region.name,
                 is_active=index == sheet.active_region_index,
                 has_problem=bool(rect_problems(rect, region_tile_axis(region), size)),
+                shown=zone is None or zone.show,
             )
         )
     return shapes
@@ -126,7 +127,7 @@ def _draw_labels(shapes: list[RegionShape], to_px, ui_scale: float) -> None:
 
     placed: list[tuple[Rect, str]] = []
     for shape in shapes:
-        if not shape.label:
+        if not shape.label or not shape.shown:
             continue
         x0, y0 = to_px(shape.rect.u_min, shape.rect.v_min)
         x1, y1 = to_px(shape.rect.u_max, shape.rect.v_max)
@@ -196,7 +197,7 @@ def draw_callback() -> None:
     to_px = draw_regions(shapes, settings, (ox, oy, ux - ox, uy - oy), region, ui_scale)
 
     active = sheet.active_region_index
-    if 0 <= active < len(shapes) and edit_tool_active(context):
+    if 0 <= active < len(shapes) and shapes[active].shown and edit_tool_active(context):
         _draw_handles(shapes[active].rect, to_px, ui_scale)
 
 

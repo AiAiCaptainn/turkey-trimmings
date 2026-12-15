@@ -25,16 +25,20 @@ class TURKEY_UL_zones(bpy.types.UIList):
         sub.ui_units_x = 1.2
         sub.prop(item, "color", text="")
         row.prop(item, "name", text="", emboss=False)
+        icon = "HIDE_OFF" if item.show else "HIDE_ON"
+        row.prop(item, "show", text="", emboss=False, icon=icon)
 
 
 class TURKEY_UL_regions(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
         sheet = data
         problems = rect_problems(region_rect(item), region_tile_axis(item), image_size(sheet))
+        zone = zone_by_uid(sheet, item.zone_uid)
         row = layout.row(align=True)
         row.alert = bool(problems)
+        # Greyed out while the region's zone is hidden.
+        row.active = zone is None or zone.show
         row.prop(item, "name", text="", emboss=False, icon="ERROR" if problems else "NONE")
-        zone = zone_by_uid(sheet, item.zone_uid)
         if zone is not None:
             row.label(text=zone.name)
         if item.tile_axis != "NONE":

@@ -181,6 +181,7 @@ class TestRoundTrip(SheetTestCase):
         sheet.padding_px = 4
         bpy.ops.turkey.add_zone()
         sheet.zones[0].name = "Brushed iron"
+        sheet.zones[0].show = False
         bpy.ops.turkey.add_region()
         region = sheet.regions[0]
         region.name = "Strip"
@@ -209,7 +210,7 @@ def _dump(sheet) -> dict:
         "sheet": group(sheet, ("data_version", "is_trim_sheet", "physical_size", "padding_px",
                                "next_uid")),
         "image": sheet.image.name if sheet.image else None,
-        "zones": [group(z, ("uid", "name", "color")) for z in sheet.zones],
+        "zones": [group(z, ("uid", "name", "color", "show")) for z in sheet.zones],
         "regions": [
             group(r, ("uid", "name", "zone_uid", "uv_min", "uv_max", "tile_axis",
                       "allow_rotate", "allow_flip", "hotspot"))

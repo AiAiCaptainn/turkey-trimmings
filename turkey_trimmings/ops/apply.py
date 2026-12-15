@@ -8,7 +8,7 @@ import bpy
 from bpy.props import IntProperty
 
 from ..core.fit import region_at
-from ..props.access import active_material, active_sheet, region_rect
+from ..props.access import active_material, active_sheet, shown_regions
 from ..props.updates import tag_image_editors
 from .islands import (
     IslandOptions,
@@ -104,10 +104,13 @@ class TURKEY_OT_apply_region_at_cursor(IslandOptions, bpy.types.Operator):
     def invoke(self, context, event):
         sheet = active_sheet(context)
         u, v = context.region.view2d.region_to_view(event.mouse_region_x, event.mouse_region_y)
-        index = region_at([region_rect(r) for r in sheet.regions], u, v)
-        if index is None:
-            # Not over a region: let the click fall through to other tools/keymaps.
-            return {"PASS_THROUGH"}
+        indices, rects = shown_regions(sheet)
+        hit = region_at(rects, u, v)
+        if hit is None:
+            # Not over a shown region: ignore the click. Passing it on would reach the UV
+            # editor's own select, which deselects every face when clicking empty space.
+            return {"CANCELLED"}
+        index = indices[hit]
         self.region_index = index
         sheet.active_region_index = index
         return self.execute(context)

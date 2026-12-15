@@ -24,6 +24,8 @@ class RegionShape:
     label: str
     is_active: bool = False
     has_problem: bool = False
+    # False when the region's zone is hidden: nothing is drawn for it.
+    shown: bool = True
 
 
 @dataclass
@@ -58,6 +60,8 @@ def rect_outline(rect: Rect) -> list[Vec2]:
 def build_geometry(shapes: list[RegionShape], fill_opacity: float) -> OverlayGeometry:
     geo = OverlayGeometry()
     for shape in shapes:
+        if not shape.shown:
+            continue
         r, g, b, _a = shape.color
         tris = rect_triangles(shape.rect)
         geo.fill_pos.extend(tris)

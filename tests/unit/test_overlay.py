@@ -53,6 +53,16 @@ class TestBuildGeometry(unittest.TestCase):
         self.assertEqual(len(geo.fill_pos), 12)
         self.assertEqual(geo.active_pos, rect_outline(Rect(0, 0, 0.1, 0.1)))
 
+    def test_hidden_shapes_draw_nothing(self) -> None:
+        shapes = [
+            RegionShape(RECT, IRON, "Shown"),
+            RegionShape(Rect(0, 0, 0.1, 0.1), IRON, "Hidden", is_active=True, shown=False),
+        ]
+        geo = build_geometry(shapes, 0.15)
+        self.assertEqual(geo.fill_pos, rect_triangles(RECT))
+        self.assertEqual(geo.line_pos, rect_outline(RECT))
+        self.assertEqual(geo.active_pos, [])
+
     def test_empty(self) -> None:
         geo = build_geometry([], 0.15)
         self.assertEqual((geo.fill_pos, geo.line_pos, geo.active_pos), ([], [], []))

@@ -51,3 +51,12 @@ All notable changes to this project are documented here. The format follows
   right click or click outside the sheet to cancel. The shortcut can be changed in
   Preferences → Keymap. The Trim tab also has buttons to apply the active region and to
   hotspot.
+- Zone filters: an eye toggle on each zone in the zone list. A hidden zone's regions are
+  not drawn or clickable in the UV editor overlay, the Apply Trim and Edit Trim Regions
+  tools, or the 3D viewport picker, and are greyed out in the region list. Hotspotting
+  skips hidden zones by default (change it under Skip zones). The setting is saved
+  with the material. Regions without a zone are always shown.
+
+### Changed
+- The Apply Trim tool now ignores clicks that miss every region. Before, they reached
+  the UV editor's own select, which deselected all faces.

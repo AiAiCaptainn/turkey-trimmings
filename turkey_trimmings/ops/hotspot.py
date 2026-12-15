@@ -15,6 +15,7 @@ from ..core.regions import effective_tile_axis, rect_problems
 from ..props.access import (
     active_material,
     active_sheet,
+    hidden_zone_uids,
     image_size,
     region_rect,
     region_tile_axis,
@@ -47,6 +48,12 @@ def _zone_filter(self, context):
                 (str(zone.uid), zone.name, f"Don't use regions in {zone.name}", 1 << bit)
             )
     return _zone_filter_items
+
+
+def default_skipped_zones(sheet, listed: set[str]) -> set[str]:
+    """Skip zones value for a run from the UI: the hidden zones that the Skip zones
+    option lists (it can't hold any other value)."""
+    return {str(uid) for uid in hidden_zone_uids(sheet)} & listed
 
 
 def _zone_key(sheet, region) -> int:
@@ -104,14 +111,23 @@ class TURKEY_OT_hotspot(IslandOptions, bpy.types.Operator):
     )
     exclude_zones: EnumProperty(
         name="Skip zones",
-        description="Zones whose regions hotspotting must not use",
+        description="Zones whose regions hotspotting must not use. Hidden zones are "
+        "skipped by default",
         items=_zone_filter,
-        options={"ENUM_FLAG"},
+        # Zone ids belong to one sheet, so a value remembered from the last run would be
+        # meaningless on another sheet.
+        options={"ENUM_FLAG", "SKIP_SAVE"},
     )
 
     @classmethod
     def poll(cls, context):
         return poll_edit_sheet(cls, context, active_sheet(context))
+
+    def invoke(self, context, event):
+        if not self.properties.is_property_set("exclude_zones"):
+            listed = {key for key, *_rest in _zone_filter(self, context)}
+            self.exclude_zones = default_skipped_zones(active_sheet(context), listed)
+        return self.execute(context)
 
     def draw(self, context):
         layout = self.layout
