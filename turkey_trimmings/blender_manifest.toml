@@ -1,0 +1,20 @@
+schema_version = "1.0.0"
+
+id = "turkey_trimmings"
+version = "0.1.0"
+name = "Turkey Trimmings"
+tagline = "Trim sheet definitions, paint-by-numbers UVs and hotspotting"
+maintainer = "Captain Ai <229376642+AiAiCaptainn@users.noreply.github.com>"
+type = "add-on"
+tags = ["UV", "Material"]
+
+blender_version_min = "5.3.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Turkey Trimmings contributors"]
+
+[build]
+paths_exclude_pattern = [
+    "__pycache__/",
+    ".*",
+]

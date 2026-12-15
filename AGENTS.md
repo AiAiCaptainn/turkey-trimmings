@@ -70,7 +70,8 @@ CLAUDE.md                    # points Claude Code at this file
 
 The layout can change as the project grows, but keep these separations:
 
-- **`core/` must not import `bpy`, `bmesh` or `gpu`.** Fitting and scoring math goes here
+- **`core/` must not import `bpy`, `bmesh`, `gpu`, `gpu_extras`, `blf` or `mathutils`.**
+  `tests/unit/test_layout.py` enforces this. Fitting and scoring math goes here
   so it can be unit tested without Blender. Pass plain data in (tuples, lists, dataclasses)
   and get plain data back.
 - **`__init__.py` only registers.** Each subpackage exposes its own `register()` /
@@ -178,7 +179,7 @@ Don't add an API call you haven't checked one of these ways.
 ## 5. Code style
 
 - Follow PEP 8, with a line length of 100. Use **ruff** for linting and formatting (it
-  will be configured in `pyproject.toml`). Code must pass `ruff check` and
+  is configured in `pyproject.toml`). Code must pass `ruff check` and
   `ruff format --check`.
 - Use type hints on everything in `core/`. Elsewhere use them where they help. Blender
   property annotations (`name: StringProperty(...)`) are not type hints. Don't mix the two
@@ -202,21 +203,35 @@ that is credited in the file header and in `THIRD_PARTY.md`.
 
 ## 7. Testing
 
-> Not built yet: `scripts/run_tests.py`, `pyproject.toml`, `CHANGELOG.md`,
-> `THIRD_PARTY.md` and CI arrive with the first scaffold. Until then, these sections
-> describe the intended setup.
+> CI is not set up yet. Until it is, run everything below locally before a PR.
 
 All tests run **headless** in Blender 5.3.1:
 
 ```powershell
 # Windows (path to the Blender executable may differ per machine)
 & "C:\Blender\blender-5.3.1-windows-x64\blender.exe" -b --factory-startup --python-exit-code 1 --python scripts/run_tests.py
+
+# Only tests whose names contain "register"
+& blender.exe -b --factory-startup --python scripts/run_tests.py -- -k register
 ```
 
 - `--factory-startup` keeps the user's own preferences and add-ons out of test runs.
 - `--python-exit-code 1` makes a Python error fail the run (the CI exit code is non-zero).
-- Tests for `core/` must also run with plain `python -m pytest tests/unit`. That is the
-  reason `core/` doesn't import bpy.
+- Tests use the standard library's `unittest`, so they need no extra installs. They also
+  work under pytest.
+- `tests/unit/` must also run with plain Python (`python scripts/run_tests.py`). The
+  runner skips `tests/blender/` when `bpy` is missing. This is why `core/` must not
+  import Blender modules.
+- `tests/blender/` loads the package as `bl_ext.turkey_tests.turkey_trimmings` (see
+  `extension_loader.py`), the same way installed extensions are loaded. That means an
+  absolute import inside the package fails in the tests too.
+- **Tests must not write to the user's real Blender config.** Never call
+  `extension_path_user(..., create=True)` or save preferences in a test. To try a full
+  install of the built zip, point `BLENDER_USER_RESOURCES` at a throwaway folder first:
+  ```powershell
+  $env:BLENDER_USER_RESOURCES = "<temp folder>"
+  & blender.exe --factory-startup --command extension install-file -r user_default --enable dist/turkey_trimmings-<version>.zip
+  ```
 - Required tests:
   - register → unregister → register runs with no errors and no leftover properties or
     handlers.

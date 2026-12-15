@@ -1,0 +1,29 @@
+# Tooling configuration only. The extension itself is described by
+# turkey_trimmings/blender_manifest.toml, which is the single source of the version.
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["dist"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "N",    # pep8-naming
+]
+ignore = [
+    # Blender class names (TURKEY_OT_apply_region) are not CapWords.
+    "N801",
+]
+
+[tool.ruff.lint.isort]
+known-third-party = ["bpy", "bmesh", "gpu", "gpu_extras", "blf", "mathutils", "bl_ext"]
+
+[tool.ruff.format]
+quote-style = "double"
