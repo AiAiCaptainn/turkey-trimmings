@@ -86,7 +86,7 @@ def _draw_zone_choice(layout, label_text: str, operator: str, zone) -> None:
     split.operator_menu_enum(operator, "zone", text=zone.name if zone else "No zone")
 
 
-def _draw_region_details(layout, sheet, region) -> None:
+def _draw_region_details(layout, sheet, region, with_apply: bool) -> None:
     layout.prop(region, "name")
 
     _draw_zone_choice(
@@ -114,11 +114,12 @@ def _draw_region_details(layout, sheet, region) -> None:
         row.alert = True
         row.label(text=problem, icon="ERROR")
 
-    layout.separator()
-    layout.operator("turkey.apply_region", icon="UV")
+    if with_apply:
+        layout.separator()
+        layout.operator("turkey.apply_region", icon="UV")
 
 
-def _draw_regions(layout, sheet) -> None:
+def _draw_regions(layout, sheet, with_apply: bool) -> None:
     header, body = layout.panel("TURKEY_regions", default_closed=False)
     header.label(text=f"Regions ({len(sheet.regions)})")
     if body is None:
@@ -141,7 +142,8 @@ def _draw_regions(layout, sheet) -> None:
     col.operator("turkey.duplicate_region", icon="DUPLICATE", text="")
 
     if sheet.active_region_index < len(sheet.regions):
-        _draw_region_details(body.column(), sheet, sheet.regions[sheet.active_region_index])
+        region = sheet.regions[sheet.active_region_index]
+        _draw_region_details(body.column(), sheet, region, with_apply)
 
 
 def _draw_library_status(layout, context) -> None:
@@ -204,6 +206,16 @@ def _draw_asset(layout, context, material) -> None:
         col.label(text="or File > External Data > Pack Resources")
 
 
+def _draw_linked_actions(layout, sheet) -> None:
+    if sheet.active_region_index < len(sheet.regions):
+        name = sheet.regions[sheet.active_region_index].name
+        layout.operator("turkey.apply_region", text=f'Apply "{name}"', icon="UV")
+    layout.operator("turkey.hotspot", icon="AUTO")
+    layout.label(text="To pick another region, use the Apply Trim tool")
+    layout.label(text="or Pick trim region (Alt+T) in the 3D viewport")
+    layout.separator()
+
+
 def draw_trim_sheet(layout, context) -> None:
     layout.use_property_split = True
     layout.use_property_decorate = False
@@ -222,16 +234,20 @@ def draw_trim_sheet(layout, context) -> None:
         row = layout.row()
         row.alert = True
         row.label(text="Made with a newer Turkey Trimmings. Update before editing", icon="ERROR")
-    if not is_editable(material):
+    editable = is_editable(material)
+    if not editable:
+        # The sheet can't be edited, but applying it only changes the mesh.
         layout.label(text="Linked from a library: read-only", icon="LIBRARY_DATA_DIRECT")
+        _draw_linked_actions(layout.column(), sheet)
 
     col = layout.column()
-    col.enabled = is_editable(material)
+    col.enabled = editable
     _draw_sheet_settings(col, sheet)
     _draw_zones(col, sheet)
-    _draw_regions(col, sheet)
-    col.separator()
-    col.operator("turkey.hotspot", icon="AUTO")
+    _draw_regions(col, sheet, with_apply=editable)
+    if editable:
+        col.separator()
+        col.operator("turkey.hotspot", icon="AUTO")
     _draw_asset(col, context, material)
     col.separator()
     col.operator("turkey.clear_sheet", icon="TRASH")

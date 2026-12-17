@@ -87,3 +87,6 @@ All notable changes to this project are documented here. The format follows
   extruding gives the new side faces), turned over compared with the rest of their
   island (as an extrude's bottom cap is), or crossing over themselves. Before, they
   were fitted as they were and came out warped. Faces with usable UVs keep them.
+- Linked trim materials: the Trim Sheet panel's apply and hotspot buttons were greyed
+  out along with the sheet's settings, though they only change the mesh. They now
+  work, and the panel says how to pick another region.
