@@ -9,6 +9,8 @@ from core.fit import (
     alignment_angle,
     axis_scales,
     convex_hull,
+    crosses_itself,
+    faces_to_unwrap,
     fit_island,
     inset_rect,
     is_mirrored,
@@ -309,3 +311,45 @@ class TestVariation(RectAssertions):
             [quad(0, 0, 1, 2)], PANEL, TileAxis.NONE, True, False, variation=Variation(offset=0.3)
         )
         self.assertRectAlmostEqual(bounds(panel), PANEL)
+
+
+class TestFacesToUnwrap(unittest.TestCase):
+    def test_clean_island_is_kept(self) -> None:
+        self.assertEqual(faces_to_unwrap(strip(3), [1.0, 1.0, 1.0]), [])
+
+    def test_mirrored_island_is_kept(self) -> None:
+        mirrored = [list(reversed(face)) for face in strip(3)]
+        self.assertEqual(faces_to_unwrap(mirrored, [1.0, 1.0, 1.0]), [])
+
+    def test_blank_island_is_all_unwrapped(self) -> None:
+        blank = [[(0.0, 0.0)] * 4, [(0.0, 0.0)] * 4]
+        self.assertEqual(faces_to_unwrap(blank, [1.0, 1.0]), [0, 1])
+
+    def test_collapsed_extrude_side(self) -> None:
+        # An extrude's side face: its UVs lie on the cap's edge, a line.
+        cap = quad(0, 0, 1, 1)
+        side = [(1.0, 0.0), (1.0, 1.0), (1.0, 1.0), (1.0, 0.0)]
+        self.assertEqual(faces_to_unwrap([cap, side], [1.0, 0.5]), [1])
+
+    def test_turned_over_face(self) -> None:
+        # Bottom and top caps of an extrude share UVs with opposite winding.
+        top, bottom = quad(0, 0, 1, 1), list(reversed(quad(0, 0, 1, 1)))
+        self.assertEqual(faces_to_unwrap([top, top, bottom], [1.0, 1.0, 1.0]), [2])
+
+    def test_hourglass_face(self) -> None:
+        hourglass = [(1.0, 0.0), (2.0, 1.0), (2.0, 0.0), (1.0, 1.0)]
+        self.assertTrue(crosses_itself(hourglass))
+        self.assertEqual(faces_to_unwrap([quad(0, 0, 1, 1), hourglass], [1.0, 1.0]), [1])
+
+    def test_distorted_but_valid_face_is_kept(self) -> None:
+        # Squashed to a tenth of its fair share: an ordinary, if poor, unwrap.
+        self.assertEqual(faces_to_unwrap([quad(0, 0, 1, 1), quad(1, 0, 1.1, 1)], [1, 1]), [])
+
+    def test_face_without_real_area_is_left_alone(self) -> None:
+        line = [(1.0, 0.0), (1.0, 1.0), (1.0, 1.0), (1.0, 0.0)]
+        self.assertEqual(faces_to_unwrap([quad(0, 0, 1, 1), line], [1.0, 0.0]), [])
+
+    def test_crosses_itself(self) -> None:
+        self.assertFalse(crosses_itself(quad(0, 0, 1, 1)))
+        self.assertFalse(crosses_itself([(0, 0), (2, 0), (1, 0.5), (2, 2), (0, 2)]))  # concave
+        self.assertFalse(crosses_itself([(0, 0), (1, 0), (0, 1)]))

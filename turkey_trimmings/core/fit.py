@@ -74,6 +74,68 @@ def is_mirrored(island: Island) -> bool:
     return sum(signed_area(face) for face in island) < 0.0
 
 
+# A face whose UVs are this much smaller than its fair share of the island's UV area,
+# for its real size, counts as collapsed. Ordinary unwraps stay far above this.
+COLLAPSED_RATIO = 0.02
+
+
+def _segments_cross(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool:
+    """True when segments ab and cd cross at a point inside both (not just touching)."""
+
+    def side(p: Vec2, q: Vec2, r: Vec2) -> float:
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    d1, d2 = side(c, d, a), side(c, d, b)
+    d3, d4 = side(a, b, c), side(a, b, d)
+    return d1 * d2 < 0.0 and d3 * d4 < 0.0
+
+
+def crosses_itself(face: list[Vec2]) -> bool:
+    """True when the face's UV outline crosses over itself, like an hourglass."""
+    count = len(face)
+    for i in range(count):
+        a, b = face[i], face[(i + 1) % count]
+        # Neighbouring edges share a corner, so only compare edges at least two apart.
+        for j in range(i + 2, count):
+            if i == 0 and j == count - 1:
+                continue
+            if _segments_cross(a, b, face[j], face[(j + 1) % count]):
+                return True
+    return False
+
+
+def faces_to_unwrap(island: Island, face_areas: list[float]) -> list[int]:
+    """Indices of the island's faces whose UVs can't be fitted as they are.
+
+    ``face_areas`` are the faces' real (3D) areas. A face needs unwrapping when it has
+    real area but its UVs are collapsed (for example the side faces an extrude
+    creates, whose UVs lie on a line), turned over compared with the rest of the
+    island, or crossing over themselves. An island with no UV area at all needs every
+    face unwrapped. Faces with no real area are left alone: there is nothing to fix.
+    """
+    signed = [signed_area(face) for face in island]
+    uv_total = sum(abs(area) for area in signed)
+    if uv_total <= EPSILON:
+        return list(range(len(island)))
+    real_total = sum(face_areas)
+    if real_total <= 0.0:
+        return []
+    # The winding most of the UV area has is the right one.
+    positive = sum(area for area in signed if area > 0.0)
+    good_sign = 1.0 if positive >= uv_total - positive else -1.0
+    density = uv_total / real_total
+    bad = []
+    for index, (face, area, real) in enumerate(zip(island, signed, face_areas, strict=True)):
+        if real <= EPSILON * real_total:
+            continue
+        if (
+            area * good_sign < COLLAPSED_RATIO * density * real
+            or (len(face) > 3 and crosses_itself(face))
+        ):
+            bad.append(index)
+    return bad
+
+
 def convex_hull(points: list[Vec2]) -> list[Vec2]:
     """Andrew's monotone chain. Counter-clockwise, without repeating the first point."""
     pts = sorted(set(points))

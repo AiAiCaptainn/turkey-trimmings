@@ -310,3 +310,50 @@ class TestRandomizing(HotspotTestCase):
         first = self.starts()
         bpy.ops.turkey.hotspot(variation=0.0, seed=2)
         self.assertNotEqual(self.starts(), first)
+
+
+class TestExtrudedFaces(HotspotTestCase):
+    """An extrude gives its side faces collapsed UVs, and the two caps opposite windings
+    of the same UVs. Fitting them as they were warped the UVs."""
+
+    def extrude_plane(self, scale=1.0) -> None:
+        self.build([(0, 0, 1.0, 1.0)])
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0, 0.5)})
+        if scale != 1.0:
+            bpy.ops.transform.resize(value=(scale, scale, 1.0))
+        bpy.ops.mesh.select_all(action="SELECT")
+
+    def assert_clean_uvs(self) -> None:
+        fit = self.ext.core.fit
+        bm = bmesh.from_edit_mesh(self.obj.data)
+        uv = bm.loops.layers.uv.active
+        for face in bm.faces:
+            uvs = [tuple(loop[uv].uv) for loop in face.loops]
+            with self.subTest(face=face.index):
+                self.assertGreater(fit.signed_area(uvs), 1e-6)
+                self.assertFalse(fit.crosses_itself(uvs))
+
+    def test_apply(self) -> None:
+        self.extrude_plane()
+        bpy.ops.turkey.apply_region(region_index=self.sheet.regions.find("Large"))
+        self.assert_clean_uvs()
+
+    def test_hotspot_tapered(self) -> None:
+        self.extrude_plane(scale=0.5)
+        self.assertEqual(bpy.ops.turkey.hotspot(), {"FINISHED"})
+        self.assert_clean_uvs()
+
+    def test_good_faces_keep_their_uvs(self) -> None:
+        self.extrude_plane()
+        bm = bmesh.from_edit_mesh(self.obj.data)
+        bm.faces.ensure_lookup_table()
+        uv = bm.loops.layers.uv.active
+        top = next(f.index for f in bm.faces if f.normal.z > 0.9)
+        before = [tuple(loop[uv].uv) for loop in bm.faces[top].loops]
+        islands = self.ext.ops.islands
+        prepared = islands.prepare_islands(self.obj.data, None)
+        after = [tuple(loop[prepared.uv_layer].uv) for loop in prepared.bm.faces[top].loops]
+        self.assertEqual(before, after)
+        self.assertIn([top], prepared.islands)
+

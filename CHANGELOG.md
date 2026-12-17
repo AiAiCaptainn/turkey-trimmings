@@ -83,3 +83,7 @@ All notable changes to this project are documented here. The format follows
   UVs. Before, an island already stretched by an earlier fit could be rotated the wrong
   way (short side along the long side of the region), and changing the hotspot seed
   had no effect after the first run.
+- Faces with broken UVs are now unwrapped before fitting: UVs collapsed to a line (as
+  extruding gives the new side faces), turned over compared with the rest of their
+  island (as an extrude's bottom cap is), or crossing over themselves. Before, they
+  were fitted as they were and came out warped. Faces with usable UVs keep them.

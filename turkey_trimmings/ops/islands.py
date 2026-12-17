@@ -11,12 +11,11 @@ import bmesh
 import bpy
 from bpy.props import BoolProperty, FloatProperty
 
-from ..core.fit import NO_VARIATION, Variation, fit_island, inset_rect, island_area
+from ..core.fit import NO_VARIATION, Variation, faces_to_unwrap, fit_island, inset_rect
 from ..core.regions import effective_tile_axis
 from ..props.access import image_size, region_rect, region_tile_axis
 
 UV_MATCH = 1e-5
-MIN_ISLAND_AREA = 1e-10
 
 
 class IslandOptions:
@@ -145,7 +144,9 @@ class PreparedIslands:
 def prepare_islands(mesh, split_angle: float | None) -> PreparedIslands | str:
     """Islands of the selected faces, with usable UVs. A message string on failure.
 
-    Islands that were never unwrapped (no UV area) are unwrapped first.
+    Faces whose UVs can't be fitted as they are (never unwrapped, collapsed by an
+    extrude, turned over or crossing themselves; see ``core.fit.faces_to_unwrap``) are
+    unwrapped with Blender's unwrapper first, and the islands are found again.
     """
     bm = bmesh.from_edit_mesh(mesh)
     uv_layer = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
@@ -155,19 +156,31 @@ def prepare_islands(mesh, split_angle: float | None) -> PreparedIslands | str:
 
     bm.normal_update()
     bm.faces.ensure_lookup_table()
-    islands = [[f.index for f in isl] for isl in uv_islands(faces, uv_layer, split_angle)]
-    blank = {
-        index
-        for island in islands
-        if island_area(island_uvs([bm.faces[i] for i in island], uv_layer)) < MIN_ISLAND_AREA
-        for index in island
-    }
-    if blank:
-        _unwrap_faces(mesh, blank)
+    # First unwrap the broken faces together, so a run of them (such as the sides of
+    # an extrude) stays connected. Unwrapping a closed-off group in one go can still
+    # leave a face crossing itself, so any face still broken is unwrapped on its own.
+    for together in (True, False):
+        broken = _broken_faces(faces, uv_layer, split_angle)
+        if not broken:
+            break
+        for group in [broken] if together else [{index} for index in sorted(broken)]:
+            _unwrap_faces(mesh, group)
         bm = bmesh.from_edit_mesh(mesh)
+        bm.normal_update()
         bm.faces.ensure_lookup_table()
         uv_layer = bm.loops.layers.uv.active
+        faces = [f for f in bm.faces if f.select]
+    islands = [[f.index for f in isl] for isl in uv_islands(faces, uv_layer, split_angle)]
     return PreparedIslands(bm, uv_layer, islands)
+
+
+def _broken_faces(faces: list, uv_layer, split_angle: float | None) -> set[int]:
+    broken = set()
+    for island in uv_islands(faces, uv_layer, split_angle):
+        uvs = island_uvs(island, uv_layer)
+        areas = [face.calc_area() for face in island]
+        broken.update(island[i].index for i in faces_to_unwrap(uvs, areas))
+    return broken
 
 
 def material_slot_index(obj, material) -> int | None:
