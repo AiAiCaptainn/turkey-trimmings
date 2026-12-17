@@ -62,8 +62,9 @@ tests/
   unit/                      # Tests for core/, run with plain Python or inside Blender
   blender/                   # Tests that need bpy, run headless inside Blender
   fixtures/                  # Small .blend and image fixtures (keep them tiny)
-scripts/                     # Dev tooling: build, test runner, release helpers
+scripts/                     # Dev tooling: test runner, GIF recording, release helpers
 docs/                        # user and developer documentation
+  images/                    # icon and README GIFs (made by scripts/record_gifs.py)
 AGENTS.md                    # this file
 CLAUDE.md                    # points Claude Code at this file
 ```
@@ -271,9 +272,15 @@ while tests are failing or were skipped. Say so plainly instead.
   not backward compatible is a **major** version bump, even with a migration.
 - **Changelog**: every user-visible change adds a line under `## [Unreleased]` in
   `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/) format).
-- **Releases**: tag them `vX.Y.Z`. CI builds the extension zip with
-  `blender --command extension build` and attaches it to the GitHub release. Never commit
-  built zips.
+- **Releases**: tag them `vX.Y.Z`, and follow [docs/releasing.md](docs/releasing.md).
+  Every release states the Blender version and operating system it was tested with,
+  both in its `CHANGELOG.md` section and at the top of the GitHub release notes. Only
+  state what was really run. The zip is built with `blender --command extension build`
+  and attached to the GitHub release; until CI does this, it's done by hand. Never
+  commit built zips.
+- **Documentation GIFs** are recorded with `scripts/record_gifs.py`, never by hand from a
+  personal setup: the script uses a generated demo scene, so no personal files, paths
+  or recent-file lists end up in them. Look through new GIFs before committing them.
 - **Never commit**: `spec.txt`, `dist/`, `__pycache__/`, `*.blend1` / `*.blend@` backups,
   personal textures, or large binaries. Test fixtures must be small. If a texture is
   needed, generate it in the test.

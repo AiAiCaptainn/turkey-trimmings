@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - Project scaffold: extension manifest, package layout, headless test runner.
+- A quick start guide (docs/quick-start.md), and GIFs of the main tools in the README.
 - Trim sheet data model (data version 1), stored on materials: zones, regions, tiling
   axis, rotation/flip/hotspot flags, physical size and padding.
 - "Trim Sheet" panel in Material Properties and in the UV editor sidebar (Trim tab):
