@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
+Tested with Blender 5.3.1 on Windows 11.
+
 ### Added
 - Project scaffold: extension manifest, package layout, headless test runner.
 - A quick start guide (docs/quick-start.md), and GIFs of the main tools in the README.
@@ -91,3 +95,6 @@ All notable changes to this project are documented here. The format follows
 - Linked trim materials: the Trim Sheet panel's apply and hotspot buttons were greyed
   out along with the sheet's settings, though they only change the mesh. They now
   work, and the panel says how to pick another region.
+
+[Unreleased]: https://github.com/AiAiCaptainn/turkey-trimmings/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/AiAiCaptainn/turkey-trimmings/releases/tag/v0.1.0
