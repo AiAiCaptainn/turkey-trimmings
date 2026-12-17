@@ -8,6 +8,7 @@
 # Binary assets: never touch line endings or try to diff.
 *.blend binary
 *.png   binary
+*.gif   binary
 *.jpg   binary
 *.jpeg  binary
 *.exr   binary
